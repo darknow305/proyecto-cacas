@@ -12,6 +12,10 @@ export async function getLastWhatsAppConnection(groupJid) {
 export async function markWhatsAppConnected(groupJid, connectedAt = new Date()) {
   if (!groupJid) return;
   await query(
+    `INSERT INTO groups (jid) VALUES ($1) ON CONFLICT (jid) DO NOTHING`,
+    [groupJid]
+  );
+  await query(
     `INSERT INTO whatsapp_recovery_state (group_jid, last_connected_at)
      VALUES ($1, $2)
      ON CONFLICT (group_jid) DO UPDATE
