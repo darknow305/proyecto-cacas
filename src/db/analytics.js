@@ -44,7 +44,7 @@ export async function getDailyRecord(groupJid, beforeDay = null) {
          AND ($2::date IS NULL OR m.local_date < $2::date)
        GROUP BY m.participant_jid, p.display_name, m.local_date
      ), best AS (SELECT MAX(points) AS points FROM daily)
-     SELECT daily.name, daily.local_date, daily.points
+     SELECT daily.name, daily.local_date::text AS local_date, daily.points
      FROM daily, best
      WHERE daily.points = best.points
      ORDER BY daily.local_date ASC, daily.name COLLATE "C"`,
