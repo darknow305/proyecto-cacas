@@ -38,7 +38,6 @@ function scheduleReconnect() {
       scheduleReconnect();
     });
   }, delay);
-  reconnectTimer.unref?.();
 }
 
 function normalizeJid(jid) {
