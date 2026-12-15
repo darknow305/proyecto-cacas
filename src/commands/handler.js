@@ -287,7 +287,6 @@ export async function handleGroupCommand(socket, rawMessage) {
         await recordAdminEvent(groupJid, senderJid, 'controlled_restart', { requestedAt: new Date().toISOString() });
         await enqueueAdminNotification(config.adminJid, groupJid, 'restart_completed', '♻️ El administrador solicitó un reinicio controlado. El bot volverá a conectarse y conservará los datos de PostgreSQL.');
         restartScheduled = true;
-        restartAfterReply = true;
         response = '♻️ Reinicio controlado solicitado. Los datos guardados en PostgreSQL se conservarán.';
       }
     } else if (name === '!exportar') {
@@ -368,7 +367,9 @@ export async function handleGroupCommand(socket, rawMessage) {
     for (let index = 0; index < outgoing.length; index += 1) {
       await socket.sendMessage(groupJid, { text: outgoing[index].text }, index === 0 ? { quoted: rawMessage } : {});
     }
-    return true;
+    const shouldRestart = restartScheduled;
+    restartScheduled = false;
+    return shouldRestart ? 'restart' : true;
   } catch (error) {
     console.error('Error ejecutando comando', name, error);
     await recordBotError(groupJid, 'command:' + name, error, { senderJid });
