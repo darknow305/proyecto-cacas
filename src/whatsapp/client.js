@@ -337,7 +337,13 @@ export async function restartWhatsApp() {
     }
   }
 
-  return startWhatsApp();
+  try {
+    return await startWhatsApp();
+  } catch (error) {
+    logger.error({ err: error }, 'Falló el reinicio controlado; se programará una reconexión.');
+    scheduleReconnect();
+    throw error;
+  }
 }
 
 export async function stopWhatsApp() {
