@@ -24,7 +24,9 @@ async function deliverClaim(socket, groupJid, publication) {
     let index = Number(publication.messageIndex ?? 0);
     while (index < messages.length) {
       const storedMessage = messages[index];
+      if (activeSocket !== socket) throw new Error('La conexión de WhatsApp cambió durante la publicación.');
       const settings = await getGroupSettings(groupJid);
+      if (activeSocket !== socket) throw new Error('La conexión de WhatsApp cambió durante la publicación.');
       index += 1;
       if (storedMessage?.category === 'congratulation' && settings.silenceAutomatic) {
         await advancePublication(publication.id, index);
@@ -69,14 +71,17 @@ async function publishDue(socket, groupJid, due) {
 async function tick() {
   if (running || !activeSocket || !activeSocket.user?.id || !config.groupJid) return;
   running = true;
+  const socket = activeSocket;
   try {
     const groupJid = config.groupJid;
     const settings = await getGroupSettings(groupJid);
+    if (activeSocket !== socket) return;
     if (!settings.silenceRankings) {
       // Primero reanuda publicaciones interrumpidas; luego evalúa los cierres de hoy.
-      await retryFailed(activeSocket, groupJid);
+      await retryFailed(socket, groupJid);
+      if (activeSocket !== socket) return;
       const due = getDuePublications(new Date());
-      if (due.length) await publishDue(activeSocket, groupJid, due);
+      if (due.length) await publishDue(socket, groupJid, due);
     }
   } catch (error) {
     console.error('Error en el programador de rankings:', error);
