@@ -6,6 +6,8 @@ import qrcode from 'qrcode-terminal';
 import pino from 'pino';
 import { config } from '../config.js';
 import { parseCountableMessage } from '../core/message-parser.js';
+import { parseRecoverableMessages } from '../core/message-recovery.js';
+import { getLastWhatsAppConnection, markWhatsAppConnected } from '../db/recovery.js';
 import { handleGroupCommand } from '../commands/handler.js';
 import { startPublicationScheduler } from './publication-scheduler.js';
 import { recordCountableMessage } from '../db/messages.js';
@@ -53,6 +55,7 @@ async function flushAdminNotifications(socket) {
 }
 
 export async function startWhatsApp() {
+  const recoverySince = config.groupJid ? await getLastWhatsAppConnection(config.groupJid) : null;
   const { state, saveCreds } = await useMultiFileAuthState(config.authDir);
 
   const socket = makeWASocket({
@@ -78,6 +81,13 @@ export async function startWhatsApp() {
 
     if (connection === 'open') {
       publicationScheduler?.setSocket(socket);
+      if (config.groupJid) {
+        void markWhatsAppConnected(config.groupJid, new Date()).catch((error) => {
+          logger.error({ err: error }, 'No se pudo guardar la hora de conexión para recuperación.');
+          void recordBotError(config.groupJid, 'recovery_checkpoint', error);
+          void notifyAdmin(socket, config.groupJid, 'recovery_checkpoint_error', '⚠️ No se pudo guardar el punto de control de conexión. La recuperación futura podría ser menos precisa.');
+        });
+      }
       const isReconnect = wasDisconnected;
       wasDisconnected = false;
       void (async () => {
@@ -162,6 +172,45 @@ export async function startWhatsApp() {
         await notifyAdmin(socket, event.id, 'participant_update_error', '⚠️ Falló la actualización de un integrante (' + event.action + '): ' + String(error?.message ?? error).slice(0, 1200));
       }
     }
+  });
+
+  socket.ev.on('messaging-history.set', async ({ messages = [] } = {}) => {
+    if (!config.groupJid || !recoverySince) return;
+
+    const recovered = parseRecoverableMessages(messages, {
+      groupJid: config.groupJid,
+      since: recoverySince,
+      now: new Date(),
+      botJid: normalizeJid(socket.user?.id),
+      ignoredBotJids: config.ignoredBotJids
+    });
+    let counted = 0;
+    let duplicates = 0;
+
+    for (const { rawMessage, parsed } of recovered) {
+      try {
+        const participantJid = normalizeJid(parsed.participantJid);
+        const result = await recordCountableMessage(parsed, {
+          displayName: rawMessage.pushName?.trim() || participantJid,
+          phoneNumber: phoneFromJid(participantJid)
+        });
+        if (result.counted) counted += 1;
+        else duplicates += 1;
+      } catch (error) {
+        logger.error({ err: error, messageId: parsed.messageId }, 'No se pudo guardar un mensaje recuperado.');
+        await recordBotError(config.groupJid, 'message_recovery', error, { messageId: parsed.messageId });
+        await notifyAdmin(socket, config.groupJid, 'message_recovery_error', '⚠️ No se pudo guardar un mensaje recuperado: ' + String(error?.message ?? error).slice(0, 1000));
+      }
+    }
+
+    logger.info({
+      groupJid: config.groupJid,
+      recoverySince: new Date(recoverySince).toISOString(),
+      historyMessages: messages.length,
+      eligibleMessages: recovered.length,
+      counted,
+      duplicates
+    }, 'Lote de historial procesado para recuperación acotada.');
   });
 
   socket.ev.on('messages.upsert', async ({ messages, type }) => {
