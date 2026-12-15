@@ -19,6 +19,7 @@ export function buildRanking(participants, messages) {
     totals.set(participant.jid, {
       jid: participant.jid,
       name: participant.name,
+      phoneNumber: participant.phoneNumber ?? null,
       points: 0,
       reachedAt: null
     });
