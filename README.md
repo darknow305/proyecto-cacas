@@ -13,6 +13,7 @@ En desarrollo. La base del proyecto incluye:
 - Recuperación acotada desde `messaging-history.set`: procesa únicamente mensajes del grupo configurado con timestamp desde la última conexión confirmada, conserva las reglas normales de conteo y deduplica en PostgreSQL.
 - Punto de control persistente de conexión y filtro temporal para no importar mensajes anteriores al inicio del bot.
 - Cliente de WhatsApp mediante Baileys, QR en consola y reconexión automática progresiva (de 3 a 60 segundos), sin reintentos simultáneos ni reutilización de sockets obsoletos.
+- Apagado controlado: detiene el temporizador de reconexión, el programador de rankings y espera el cierre del socket Baileys antes de cerrar PostgreSQL. También aplica si falla el arranque.
 - Filtro para contabilizar únicamente el grupo configurado.
 - Cálculo de rankings diarios, globales, semanales, mensuales y anuales, con desempate temporal.
 - Consultas de rankings y comandos iniciales: `!diario`, `!global`, `!top10`, `!semanal`, `!mes`, `!año`, `!podio`, `!mis puntos`, `!participantes`, `!estado`, `!configuracion`, `!info`, `!reglas` y `!ayuda`.
