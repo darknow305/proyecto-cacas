@@ -259,7 +259,11 @@ async function createWhatsAppSocket() {
 
     for (const rawMessage of messages) {
       try {
-        if (await handleGroupCommand(socket, rawMessage)) continue;
+        const commandResult = await handleGroupCommand(socket, rawMessage);
+        if (commandResult) {
+          if (commandResult === 'restart') await restartWhatsApp();
+          continue;
+        }
         const botJid = normalizeJid(socket.user?.id);
         const parsed = parseCountableMessage(rawMessage, { botJid, ignoredBotJids: config.ignoredBotJids });
         if (!parsed) continue;
@@ -311,6 +315,24 @@ export function startWhatsApp() {
     startPromise = null;
   });
   return startPromise;
+}
+
+export async function restartWhatsApp() {
+  if (stopping) return null;
+
+  const previousSocket = activeSocket;
+  activeSocket = null;
+  publicationScheduler?.setSocket(null);
+
+  if (previousSocket) {
+    try {
+      await previousSocket.end(undefined);
+    } catch (error) {
+      logger.warn({ err: error }, 'No se pudo cerrar el socket anterior durante el reinicio controlado.');
+    }
+  }
+
+  return startWhatsApp();
 }
 
 export async function stopWhatsApp() {
