@@ -20,6 +20,8 @@ En desarrollo. La base del proyecto incluye:
 - `!sugerencias [propuesta]` y `!denunciar [motivo]`: guardan el remitente y la fecha, y envían el contenido en privado al administrador cuando está configurado.
 - `!exportar` genera bajo demanda un archivo `.xlsx` con seis hojas: Participantes, Ranking Global, Rankings Históricos, Historial de Mensajes, Récords y Estadísticas.
 - `!estado` informa conexión, actividad reciente y última publicación guardada.
+- `!reiniciar` permite al administrador solicitar un reinicio controlado, con auditoría y aviso privado al reconectar.
+- Notificaciones privadas persistentes al administrador por desconexión, reconexión y errores críticos; los avisos pendientes se entregan cuando WhatsApp vuelve a estar disponible.
 - Cálculo aislado y probado de límites de períodos calendario.
 - Publicador automático diario y global, semanal los domingos, mensual al cierre de mes y anual el 31 de diciembre, siempre a las 23:59 de Uruguay.
 - Publicaciones persistentes e idempotentes, con control de reintentos y progreso por mensaje para reducir duplicados tras fallos.
@@ -27,7 +29,7 @@ En desarrollo. La base del proyecto incluye:
 - `!silencio` pausa bienvenidas, avisos de regreso y felicitaciones (incluido Año Nuevo), sin pausar conteo ni rankings.
 - `!silencioranking` pausa las publicaciones automáticas diarias, globales, semanales, mensuales y anuales; las consultas manuales siguen disponibles.
 
-Todavía faltan notificaciones privadas proactivas por desconexión/reconexión y despliegue. La entrega de WhatsApp no puede ser exactamente una vez ante una caída entre el envío y la confirmación en PostgreSQL; el progreso guardado minimiza duplicados, pero no elimina esa ventana. No usar en producción hasta completar esas partes y probar la sesión real.
+Todavía falta completar y probar el despliegue en Render y una sesión real de WhatsApp. La entrega de WhatsApp no puede ser exactamente una vez ante una caída entre el envío y la confirmación en PostgreSQL; el progreso guardado minimiza duplicados, pero no elimina esa ventana. No usar en producción hasta completar esas partes y probar la sesión real.
 
 ## Requisitos
 
