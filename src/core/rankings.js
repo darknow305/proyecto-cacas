@@ -1,15 +1,14 @@
 /**
- * Ordena por puntos descendentes. En empate gana quien alcanzó la puntuación
- * primero: firstAt debe representar el instante del mensaje que completó
- * el total actual de puntos de cada participante.
+ * Ordena por puntos descendentes. En empate gana quien alcanzó primero
+ * su puntuación final: el instante de su último mensaje válido del período.
  */
 export function sortRanking(rows) {
   return [...rows].sort((a, b) => {
     if (b.points !== a.points) return b.points - a.points;
-    if (a.firstAt == null && b.firstAt == null) return String(a.name).localeCompare(String(b.name));
-    if (a.firstAt == null) return 1;
-    if (b.firstAt == null) return -1;
-    return new Date(a.firstAt) - new Date(b.firstAt);
+    if (a.reachedAt == null && b.reachedAt == null) return String(a.name).localeCompare(String(b.name));
+    if (a.reachedAt == null) return 1;
+    if (b.reachedAt == null) return -1;
+    return new Date(a.reachedAt) - new Date(b.reachedAt);
   });
 }
 
@@ -21,7 +20,7 @@ export function buildRanking(participants, messages) {
       jid: participant.jid,
       name: participant.name,
       points: 0,
-      firstAt: null
+      reachedAt: null
     });
   }
 
@@ -29,7 +28,9 @@ export function buildRanking(participants, messages) {
     const row = totals.get(message.participantJid);
     if (!row) continue;
     row.points += 1;
-    if (row.firstAt === null) row.firstAt = message.sentAt;
+    // Cada mensaje incrementa el total: reachedAt queda en el instante
+    // en que esta persona alcanzó su puntuación final del período.
+    row.reachedAt = message.sentAt;
   }
 
   return sortRanking([...totals.values()]);
