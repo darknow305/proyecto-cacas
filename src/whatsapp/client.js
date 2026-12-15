@@ -93,7 +93,9 @@ async function createWhatsAppSocket() {
     publicationScheduler = startPublicationScheduler(config.groupJid);
   }
 
-  socket.ev.on('creds.update', saveCreds);
+  socket.ev.on('creds.update', (...args) => {
+    if (activeSocket === socket) return saveCreds(...args);
+  });
 
   socket.ev.on('connection.update', ({ connection, lastDisconnect, qr }) => {
     if (activeSocket !== socket) return;
@@ -173,6 +175,7 @@ async function createWhatsAppSocket() {
   });
 
   socket.ev.on('group-participants.update', async (event) => {
+    if (activeSocket !== socket) return;
     if (!config.groupJid || event.id !== config.groupJid) return;
     for (const participant of event.participants ?? []) {
       const jid = normalizeJid(participant);
@@ -201,6 +204,7 @@ async function createWhatsAppSocket() {
   });
 
   socket.ev.on('messaging-history.set', async ({ messages = [] } = {}) => {
+    if (activeSocket !== socket) return;
     if (!config.groupJid || !recoverySince) return;
 
     try {
@@ -253,6 +257,7 @@ async function createWhatsAppSocket() {
   });
 
   socket.ev.on('messages.upsert', async ({ messages, type }) => {
+    if (activeSocket !== socket) return;
     // notify contiene mensajes nuevos. append suele incluir mensajes sincronizados
     // y no se procesa para evitar contar historial antiguo al vincular por primera vez.
     if (type !== 'notify') return;
