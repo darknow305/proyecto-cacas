@@ -54,12 +54,12 @@ export async function getDailyRecord(groupJid) {
 
 export async function getLongestStreak(groupJid) {
   const result = await query(
-    `SELECT participant_jid AS jid, display_name AS name, local_date AS day
+    `SELECT m.participant_jid AS jid, p.display_name AS name, m.local_date AS day
      FROM counted_messages m
      JOIN participants p
        ON p.group_jid = m.group_jid AND p.participant_jid = m.participant_jid
      WHERE m.group_jid = $1
-     GROUP BY participant_jid, display_name, local_date
+     GROUP BY m.participant_jid, p.display_name, m.local_date
      ORDER BY participant_jid, local_date`,
     [groupJid]
   );
@@ -168,13 +168,22 @@ export async function getWinnerHistory(groupJid) {
   };
   for (const row of result.rows) {
     const day = String(row.day).slice(0, 10);
-    const month = day.slice(0, 7);
-    const year = day.slice(0, 4);
-    const week = mondayKey(day);
-    const keys = { daily: day, weekly: week, monthly: month, yearly: year };
+    const keys = {
+      daily: day,
+      weekly: mondayKey(day),
+      monthly: day.slice(0, 7),
+      yearly: day.slice(0, 4)
+    };
     for (const [type, key] of Object.entries(keys)) {
-      const period = types[type].get(key) ?? [];
-      period.push({ name: row.name, points: row.points, reachedAt: row.reachedAt });
+      const period = types[type].get(key) ?? new Map();
+      const participant = period.get(row.jid) ?? {
+        name: row.name, points: 0, reachedAt: row.reachedAt
+      };
+      participant.points += row.points;
+      if (new Date(row.reachedAt) > new Date(participant.reachedAt)) {
+        participant.reachedAt = row.reachedAt;
+      }
+      period.set(row.jid, participant);
       types[type].set(key, period);
     }
   }
