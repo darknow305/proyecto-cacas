@@ -20,13 +20,16 @@ export async function notifyAdmin(socket, groupJid, eventType, message) {
 
   let sendingId = notificationId;
   try {
-    const notifications = await getPendingAdminNotifications(config.adminJid, 10);
     let deliveredCurrent = false;
-    for (const notification of notifications) {
-      sendingId = notification.id;
-      await socket.sendMessage(config.adminJid, { text: notification.message });
-      await markAdminNotificationSent(notification.id);
-      if (notification.id === notificationId) deliveredCurrent = true;
+    while (!deliveredCurrent) {
+      const notifications = await getPendingAdminNotifications(config.adminJid, 10);
+      if (!notifications.length) break;
+      for (const notification of notifications) {
+        sendingId = notification.id;
+        await socket.sendMessage(config.adminJid, { text: notification.message });
+        await markAdminNotificationSent(notification.id);
+        if (notification.id === notificationId) deliveredCurrent = true;
+      }
     }
     return deliveredCurrent;
   } catch (error) {
