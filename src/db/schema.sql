@@ -126,3 +126,12 @@ CREATE TABLE IF NOT EXISTS admin_notifications (
 
 CREATE INDEX IF NOT EXISTS admin_notifications_pending_idx
   ON admin_notifications (admin_jid, status, id);
+
+
+-- Última conexión confirmada por grupo. Se usa como límite inferior
+-- para revisar mensajes entregados por la sincronización incremental.
+CREATE TABLE IF NOT EXISTS whatsapp_recovery_state (
+  group_jid TEXT PRIMARY KEY REFERENCES groups(jid) ON DELETE CASCADE,
+  last_connected_at TIMESTAMPTZ NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
