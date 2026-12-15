@@ -16,11 +16,30 @@ import { recordBotError, enqueueAdminNotification, getPendingAdminNotifications,
 import { formatUruguayTimestamp } from '../core/analytics-format.js';
 import { notifyAdmin } from './admin-notifier.js';
 import { markParticipantLeft, registerJoinedParticipant, syncGroupMembers } from '../db/participants.js';
+import { getReconnectDelay } from '../core/reconnect-schedule.js';
 
 const logger = pino({ level: config.logLevel });
 let publicationScheduler = null;
 let wasDisconnected = false;
 let pendingDisconnectSave = Promise.resolve();
+let reconnectAttempts = 0;
+let reconnectTimer = null;
+let activeSocket = null;
+
+function scheduleReconnect() {
+  if (reconnectTimer) return;
+  const delay = getReconnectDelay(reconnectAttempts);
+  reconnectAttempts += 1;
+  logger.warn({ delayMs: delay, attempt: reconnectAttempts }, 'Se programó un nuevo intento de conexión.');
+  reconnectTimer = setTimeout(() => {
+    reconnectTimer = null;
+    startWhatsApp().catch((error) => {
+      logger.error({ err: error }, 'Falló la inicialización durante la reconexión.');
+      scheduleReconnect();
+    });
+  }, delay);
+  reconnectTimer.unref?.();
+}
 
 function normalizeJid(jid) {
   if (!jid) return null;
@@ -66,6 +85,7 @@ export async function startWhatsApp() {
     syncFullHistory: false,
     generateHighQualityLinkPreview: false
   });
+  activeSocket = socket;
 
   if (config.groupJid && !publicationScheduler) {
     publicationScheduler = startPublicationScheduler(config.groupJid);
@@ -74,12 +94,16 @@ export async function startWhatsApp() {
   socket.ev.on('creds.update', saveCreds);
 
   socket.ev.on('connection.update', ({ connection, lastDisconnect, qr }) => {
+    if (activeSocket !== socket) return;
     if (qr) {
       logger.info('Escanea este código QR desde WhatsApp > Dispositivos vinculados:');
       qrcode.generate(qr, { small: true });
     }
 
     if (connection === 'open') {
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+      reconnectTimer = null;
+      reconnectAttempts = 0;
       publicationScheduler?.setSocket(socket);
       if (config.groupJid) {
         void markWhatsAppConnected(config.groupJid, new Date()).catch((error) => {
@@ -137,10 +161,10 @@ export async function startWhatsApp() {
       const shouldReconnect = statusCode !== DisconnectReason.loggedOut;
       logger.warn({ statusCode, shouldReconnect }, 'Conexión de WhatsApp cerrada.');
       if (shouldReconnect) {
-        setTimeout(() => startWhatsApp().catch((error) => {
-          logger.error({ err: error }, 'Falló el intento de reconexión de WhatsApp.');
-        }), 3000);
+        scheduleReconnect();
       } else {
+        if (reconnectTimer) clearTimeout(reconnectTimer);
+        reconnectTimer = null;
         logger.error('La sesión de WhatsApp fue cerrada desde el dispositivo. Se necesita volver a vincular mediante QR.');
       }
     }
