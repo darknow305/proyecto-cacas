@@ -237,7 +237,7 @@ export async function handleGroupCommand(socket, rawMessage) {
         '\nPrimer día de actividad: ' + (stats.firstDay ? formatDate(new Date(stats.firstDay + 'T12:00:00Z')) : 'sin actividad') +
         '\nRécord diario: ' + stats.dailyRecord + ' puntos';
     } else if (name === '!sugerencias' || name === '!denunciar') {
-      const message = parsed.raw.replace(/^\\S+\\s*/, '').trim();
+      const message = parsed.raw.replace(/^\S+\s*/, '').trim();
       if (!message) {
         response = name === '!sugerencias'
           ? 'Uso: !sugerencias [escribí tu propuesta]'
@@ -253,7 +253,7 @@ export async function handleGroupCommand(socket, rawMessage) {
           const heading = feedbackType === 'suggestion' ? '💡 Nueva sugerencia' : '🚩 Nueva denuncia';
           try {
             await socket.sendMessage(config.adminJid, {
-              text: heading + '\nGrupo: ' + (rawMessage.pushName ? (await getGroupOverview(groupJid)).group_subject ?? groupJid : groupJid) +
+              text: heading + '\nGrupo: ' + ((await getGroupOverview(groupJid)).group_subject ?? groupJid) +
                 '\nDe: ' + saved.displayName +
                 '\nFecha: ' + formatUruguayTimestamp(saved.createdAt) +
                 '\n\n' + message
