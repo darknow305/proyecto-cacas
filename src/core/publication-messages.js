@@ -51,7 +51,8 @@ function rankingMessages(type, period, ranking) {
     : ['Todavía no hay participantes registrados.'];
   const chunks = splitLines(lines);
   return chunks.map((chunk, index) => ({
-    text: (index === 0 ? '📊 *' + title + '*' : '📊 *' + title + ' (continuación)*') + '\n\n' + chunk
+    text: (index === 0 ? '📊 *' + title + '*' : '📊 *' + title + ' (continuación)*') + '\n\n' + chunk,
+    category: 'ranking'
   }));
 }
 
@@ -74,10 +75,11 @@ function winnerMessage(type, winners) {
     monthly: '🔥 ¡Felicitaciones, ' + names + '! Sos el ganador del ranking mensual. ¡Qué mes de cagadas! 💩',
     yearly: '🎖️ ¡Felicitaciones, ' + names + '! Te consagraste como ganador del ranking anual. ¡Un año inolvidable! 💩'
   };
-  const messages = [{ text: textByType[type], ...(mentions.length ? { mentions } : {}) }];
+  const messages = [{ text: textByType[type], category: 'congratulation', ...(mentions.length ? { mentions } : {}) }];
   if (type === 'yearly') {
     messages.push({
       text: '🎆 ¡FELIZ AÑO NUEVO, ' + names + '! 🎆 ¡Te consagraste como el más cagón del año! 💩 ¡Que este nuevo año venga cargado de muchas más cagadas!',
+      category: 'congratulation',
       ...(mentions.length ? { mentions } : {})
     });
   }
