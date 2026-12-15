@@ -9,7 +9,6 @@ services:
     buildCommand: npm install
     startCommand: npm start
     autoDeployTrigger: checksPass
-    maxShutdownDelaySeconds: 120
     disk:
       name: whatsapp-session
       mountPath: /var/data/whatsapp-auth
