@@ -31,3 +31,8 @@ test('expone la fecha y hora local con zona de Montevideo', () => {
     year: '2026', month: '12', day: '15', hour: '23', minute: '59'
   });
 });
+
+test('mantiene la publicación debida durante todo el minuto 23:59', () => {
+  const due = getDuePublications(new Date('2026-12-16T02:59:59Z'));
+  assert.deepEqual(due.map((item) => item.type), ['daily', 'global']);
+});
