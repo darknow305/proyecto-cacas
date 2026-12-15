@@ -81,7 +81,7 @@ export async function getParticipants(groupJid) {
   return result.rows;
 }
 
-export async function toggleGroupSetting(groupJid, setting) {
+export async function toggleGroupSetting(groupJid, setting, actorJid = null) {
   const columns = {
     automatic: 'silence_automatic',
     rankings: 'silence_rankings'
@@ -100,9 +100,9 @@ export async function toggleGroupSetting(groupJid, setting) {
   );
 
   await query(
-    `INSERT INTO admin_events (group_jid, event_type, details)
-     VALUES ($1, $2, $3::jsonb)`,
-    [groupJid, setting === 'automatic' ? 'toggle_silence_automatic' : 'toggle_silence_rankings',
+    `INSERT INTO admin_events (group_jid, actor_jid, event_type, details)
+     VALUES ($1, $2, $3, $4::jsonb)`,
+    [groupJid, actorJid, setting === 'automatic' ? 'toggle_silence_automatic' : 'toggle_silence_rankings',
       JSON.stringify({ enabled: result.rows[0].enabled })]
   );
   return result.rows[0].enabled;
