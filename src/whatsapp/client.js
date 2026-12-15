@@ -9,6 +9,7 @@ import { parseCountableMessage } from '../core/message-parser.js';
 import { handleGroupCommand } from '../commands/handler.js';
 import { startPublicationScheduler } from './publication-scheduler.js';
 import { recordCountableMessage } from '../db/messages.js';
+import { getGroupSettings } from '../db/queries.js';
 import { markParticipantLeft, registerJoinedParticipant, syncGroupMembers } from '../db/participants.js';
 
 const logger = pino({ level: config.logLevel });
@@ -92,7 +93,10 @@ export async function startWhatsApp() {
           const welcome = status.wasAway
             ? `¡${displayName} volvió a la mierda cual ave fénix!`
             : '¡Bienvenido al grupo de mierda! 💩';
-          await socket.sendMessage(event.id, { text: welcome });
+          const settings = await getGroupSettings(event.id);
+          if (!settings.silenceAutomatic) {
+            await socket.sendMessage(event.id, { text: welcome });
+          }
         }
       } catch (error) {
         logger.error({ err: error, participant: jid, action: event.action }, 'No se pudo actualizar un participante del grupo.');
