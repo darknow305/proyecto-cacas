@@ -1,0 +1,33 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { parseCountableMessage } from '../src/core/message-parser.js';
+
+const base = {
+  key: { remoteJid: '123@g.us', participant: '549111111@s.whatsapp.net', id: 'm1' },
+  messageTimestamp: 1730000000
+};
+
+test('cuenta un mensaje de texto con 💩 una sola vez', () => {
+  const result = parseCountableMessage({ ...base, message: { conversation: 'hola 💩💩' } });
+  assert.equal(result.kind, 'text');
+  assert.equal(result.messageId, 'm1');
+});
+
+test('cuenta captions de imagen y video', () => {
+  assert.equal(parseCountableMessage({ ...base, message: { imageMessage: { caption: '💩' } } }).kind, 'image_caption');
+  assert.equal(parseCountableMessage({ ...base, message: { videoMessage: { caption: '💩' } } }).kind, 'video_caption');
+});
+
+test('ignora documentos, audios, reacciones y mensajes reenviados', () => {
+  assert.equal(parseCountableMessage({ ...base, message: { documentMessage: { caption: '💩' } } }), null);
+  assert.equal(parseCountableMessage({ ...base, message: { audioMessage: { mimetype: 'audio/ogg' } } }), null);
+  assert.equal(parseCountableMessage({ ...base, message: { reactionMessage: { text: '💩' } } }), null);
+  assert.equal(parseCountableMessage({ ...base, message: { extendedTextMessage: { text: '💩', contextInfo: { isForwarded: true } } } }), null);
+});
+
+test('ignora mensajes propios, sin emoji, bienvenida y otros bots identificados', () => {
+  assert.equal(parseCountableMessage({ ...base, key: { ...base.key, fromMe: true }, message: { conversation: '💩' } }), null);
+  assert.equal(parseCountableMessage({ ...base, message: { conversation: 'hola' } }), null);
+  assert.equal(parseCountableMessage({ ...base, message: { conversation: '¡Bienvenido al grupo de mierda! 💩' } }), null);
+  assert.equal(parseCountableMessage({ ...base, message: { conversation: '💩' } }, { botJid: base.key.participant }), null);
+});
