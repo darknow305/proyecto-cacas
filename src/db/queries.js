@@ -1,4 +1,4 @@
-import { query } from './index.js';
+import { query, withTransaction } from './index.js';
 import { buildRanking } from '../core/rankings.js';
 
 const TZ = 'America/Montevideo';
@@ -89,23 +89,25 @@ export async function toggleGroupSetting(groupJid, setting, actorJid = null) {
   const column = columns[setting];
   if (!column) throw new Error('Configuración de silencio desconocida.');
 
-  const result = await query(
-    `INSERT INTO group_settings (group_jid, ${column})
-     VALUES ($1, TRUE)
-     ON CONFLICT (group_jid) DO UPDATE
-       SET ${column} = NOT group_settings.${column},
-           updated_at = NOW()
-     RETURNING ${column} AS enabled`,
-    [groupJid]
-  );
+  return withTransaction(async (client) => {
+    const result = await client.query(
+      `INSERT INTO group_settings (group_jid, ${column})
+       VALUES ($1, TRUE)
+       ON CONFLICT (group_jid) DO UPDATE
+         SET ${column} = NOT group_settings.${column},
+             updated_at = NOW()
+       RETURNING ${column} AS enabled`,
+      [groupJid]
+    );
 
-  await query(
-    `INSERT INTO admin_events (group_jid, actor_jid, event_type, details)
-     VALUES ($1, $2, $3, $4::jsonb)`,
-    [groupJid, actorJid, setting === 'automatic' ? 'toggle_silence_automatic' : 'toggle_silence_rankings',
-      JSON.stringify({ enabled: result.rows[0].enabled })]
-  );
-  return result.rows[0].enabled;
+    await client.query(
+      `INSERT INTO admin_events (group_jid, actor_jid, event_type, details)
+       VALUES ($1, $2, $3, $4::jsonb)`,
+      [groupJid, actorJid, setting === 'automatic' ? 'toggle_silence_automatic' : 'toggle_silence_rankings',
+        JSON.stringify({ enabled: result.rows[0].enabled })]
+    );
+    return result.rows[0].enabled;
+  });
 }
 
 export async function getGroupSettings(groupJid) {
