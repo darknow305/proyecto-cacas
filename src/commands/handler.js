@@ -4,7 +4,7 @@ import { isMainAdmin } from './admin-auth.js';
 import { getPodium } from '../core/rankings.js';
 import { getMessageHistory, getDailyRecord, getLongestStreak, getGroupStatistics, getWinnerHistory } from '../db/analytics.js';
 import { buildHistoryMessages, buildWinnerHistoryMessages, chunkTextLines, formatUruguayTimestamp } from '../core/analytics-format.js';
-import { getRecentBotErrors, clearBotErrors, getLastPublication } from '../db/diagnostics.js';
+import { getRecentBotErrors, clearBotErrors, getLastPublication, recordBotError } from '../db/diagnostics.js';
 
 function normalizeJid(jid) {
   return jid?.replace(/:\d+@/, '@') ?? null;
@@ -289,6 +289,7 @@ export async function handleGroupCommand(socket, rawMessage) {
     return true;
   } catch (error) {
     console.error('Error ejecutando comando', name, error);
+    await recordBotError(groupJid, 'command:' + name, error, { senderJid });
     await socket.sendMessage(groupJid, { text: 'No pude completar ese comando por un error interno. El problema quedó registrado en los logs.' }, { quoted: rawMessage });
     return true;
   }
