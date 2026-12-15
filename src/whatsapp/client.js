@@ -12,6 +12,7 @@ import { recordCountableMessage } from '../db/messages.js';
 import { getGroupSettings } from '../db/queries.js';
 import { recordBotError, enqueueAdminNotification, getPendingAdminNotifications, markAdminNotificationSent, markAdminNotificationFailed } from '../db/diagnostics.js';
 import { formatUruguayTimestamp } from '../core/analytics-format.js';
+import { notifyAdmin } from './admin-notifier.js';
 import { markParticipantLeft, registerJoinedParticipant, syncGroupMembers } from '../db/participants.js';
 
 const logger = pino({ level: config.logLevel });
@@ -93,7 +94,8 @@ export async function startWhatsApp() {
         socket.groupMetadata(config.groupJid).then(async (metadata) => {
           await syncGroupMembers(config.groupJid, metadata.subject, metadata.participants ?? []);
           logger.info({ group: metadata.subject, members: metadata.participants?.length ?? 0 }, 'Participantes del grupo sincronizados.');
-        }).catch((error) => { logger.error({ err: error }, 'No se pudo sincronizar la lista de participantes.'); void recordBotError(config.groupJid, 'group_sync', error); });
+        }).catch((error) => { logger.error({ err: error }, 'No se pudo sincronizar la lista de participantes.'); void recordBotError(config.groupJid, 'group_sync', error);
+          void notifyAdmin(socket, config.groupJid, 'group_sync_error', '⚠️ No se pudo sincronizar la lista de integrantes: ' + String(error?.message ?? error).slice(0, 1200)); });
       }
       if (!config.groupJid) {
         logger.warn('Falta WHATSAPP_GROUP_JID. La sesión está conectada, pero todavía no se contabilizarán mensajes de ningún grupo.');
@@ -151,6 +153,7 @@ export async function startWhatsApp() {
       } catch (error) {
         logger.error({ err: error, participant: jid, action: event.action }, 'No se pudo actualizar un participante del grupo.');
         await recordBotError(event.id, 'participant_update', error, { participant: jid, action: event.action });
+        await notifyAdmin(socket, event.id, 'participant_update_error', '⚠️ Falló la actualización de un integrante (' + event.action + '): ' + String(error?.message ?? error).slice(0, 1200));
       }
     }
   });
@@ -192,6 +195,7 @@ export async function startWhatsApp() {
       } catch (error) {
         logger.error({ err: error, messageId: rawMessage?.key?.id }, 'No se pudo procesar un mensaje entrante.');
         await recordBotError(rawMessage?.key?.remoteJid, 'incoming_message', error, { messageId: rawMessage?.key?.id });
+        await notifyAdmin(socket, rawMessage?.key?.remoteJid, 'incoming_message_error', '⚠️ No se pudo procesar un mensaje entrante: ' + String(error?.message ?? error).slice(0, 1200));
       }
     }
   });
