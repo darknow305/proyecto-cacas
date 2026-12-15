@@ -25,7 +25,7 @@ test('formatea fecha y hora en la zona de Uruguay', () => {
 test('construye historial cronológico con tipos de mensaje', () => {
   const messages = buildHistoryMessages([
     { sentAt: '2026-12-15T15:00:00.000Z', kind: 'text' },
-    { sentAt: '2026-12-15T16:00:00.000Z', kind: 'image' }
+    { sentAt: '2026-12-15T16:00:00.000Z', kind: 'image_caption' }
   ]);
   assert.equal(messages.length, 1);
   assert.match(messages[0].text, /Texto/);
