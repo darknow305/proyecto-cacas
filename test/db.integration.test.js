@@ -116,7 +116,7 @@ test('integra consultas, analítica, silencios, feedback y publicaciones en Post
     assert.equal(new Date(await getLastWhatsAppConnection(groupJid)).toISOString(), checkpoint.toISOString());
 
     const overview = await getGroupOverview(groupJid);
-    assert.equal(overview.group_subject, 'Grupo de integración');
+    assert.equal(overview.group_subject, 'Grupo sincronizado');
 
     const feedback = await createFeedback(groupJid, ana, 'suggestion', 'Agregar un comando de prueba');
     assert.ok(feedback.id);
