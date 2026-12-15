@@ -49,7 +49,7 @@ export function chunkTextLines(lines, maxLength = 3200) {
 export function buildHistoryMessages(history) {
   const lines = history.map((item, index) =>
     (index + 1) + '. ' + formatUruguayTimestamp(item.sentAt) + ' — ' +
-    ({ text: 'Texto', image: 'Foto con texto', video: 'Video con texto' }[item.kind] ?? 'Mensaje')
+    ({ text: 'Texto', image_caption: 'Foto con texto', video_caption: 'Video con texto' }[item.kind] ?? 'Mensaje')
   );
   return chunkTextLines(lines).map((chunk, index) => ({
     text: '📜 *Tu historial de mensajes contabilizados*' +
