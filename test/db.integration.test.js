@@ -150,6 +150,24 @@ test('integra consultas, analítica, silencios, feedback y publicaciones en Post
     );
     assert.equal(distinctResults.filter((result) => result.counted).length, 2);
     assert.equal(await getGroupMessageCount(groupJid), 15);
+
+    // Si falla el INSERT del mensaje, el grupo y el participante creados
+    // dentro de la misma operación deben revertirse también.
+    await assert.rejects(recordCountableMessage({
+      groupJid: 'rollback-integration@g.us',
+      participantJid: 'rollback-user@s.whatsapp.net',
+      messageId: 'rollback-message',
+      sentAt: new Date('2026-11-26T13:02:00Z'),
+      kind: null
+    }, { displayName: 'Rollback', phoneNumber: null }));
+    const rollbackState = await query(
+      `SELECT
+         (SELECT COUNT(*)::int FROM groups WHERE jid = $1) AS groups,
+         (SELECT COUNT(*)::int FROM participants WHERE group_jid = $1) AS participants,
+         (SELECT COUNT(*)::int FROM counted_messages WHERE group_jid = $1) AS messages`,
+      ['rollback-integration@g.us']
+    );
+    assert.deepEqual(rollbackState.rows[0], { groups: 0, participants: 0, messages: 0 });
   } finally {
     await query('DELETE FROM bot_errors WHERE group_jid = $1', [groupJid]);
     await query('DELETE FROM admin_notifications WHERE group_jid = $1', [groupJid]);
