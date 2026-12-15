@@ -6,6 +6,8 @@ import { getMessageHistory, getDailyRecord, getLongestStreak, getGroupStatistics
 import { buildHistoryMessages, buildWinnerHistoryMessages, chunkTextLines, formatUruguayTimestamp } from '../core/analytics-format.js';
 import { getRecentBotErrors, clearBotErrors, getLastPublication, recordBotError } from '../db/diagnostics.js';
 import { createFeedback, markFeedbackNotified, markFeedbackNotificationFailed } from '../db/feedback.js';
+import { getExportMessages, getExportPublications } from '../db/export.js';
+import { buildGroupExport } from '../core/export-workbook.js';
 
 function normalizeJid(jid) {
   return jid?.replace(/:\d+@/, '@') ?? null;
@@ -91,6 +93,7 @@ const HELP = `🤖 *Comandos disponibles*
 !limpiarerrores confirmar — limpiar errores (administrador)
 !sugerencias [propuesta] — enviar una sugerencia al administrador
 !denunciar [motivo] — enviar una denuncia privada al administrador
+!exportar — generar Excel con los datos del grupo (administrador)
 !participantes — participantes, puntos y estado
 !estado — estado de la información registrada
 !configuracion — configuración general
@@ -268,6 +271,31 @@ export async function handleGroupCommand(socket, rawMessage) {
             response = 'Tu mensaje quedó guardado, pero no se pudo entregar la notificación privada al administrador. El fallo quedó registrado.';
           }
         }
+      }
+    } else if (name === '!exportar') {
+      if (args.length !== 0) response = 'Uso: !exportar';
+      else if (!config.adminJid || !isMainAdmin(senderJid, config.adminJid)) {
+        response = '⛔ Este comando está reservado al administrador principal.';
+      } else {
+        const todayKey = today.toISOString().slice(0, 10);
+        const [participants, globalRanking, publications, messages, dailyRecords, streak, stats] = await Promise.all([
+          getParticipants(groupJid),
+          getRanking(groupJid, 'global', today),
+          getExportPublications(groupJid),
+          getExportMessages(groupJid),
+          getDailyRecord(groupJid, todayKey),
+          getLongestStreak(groupJid),
+          getGroupStatistics(groupJid, todayKey)
+        ]);
+        const workbook = await buildGroupExport({
+          participants, globalRanking, publications, messages, dailyRecords, streak, stats
+        });
+        await socket.sendMessage(groupJid, {
+          document: workbook,
+          mimetype: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          fileName: 'contador-cacas-' + todayKey + '.xlsx'
+        });
+        response = '📊 Exportación Excel generada con las seis hojas solicitadas.';
       }
     } else if (name === '!errores') {
       if (args.length !== 0) response = 'Uso: !errores';
