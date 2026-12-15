@@ -5,7 +5,7 @@ const enabled = Boolean(process.env.DATABASE_URL);
 
 test('integra consultas, analítica, silencios, feedback y publicaciones en PostgreSQL', { skip: !enabled }, async () => {
   const { query, closeDatabase } = await import('../src/db/index.js');
-  const { getRanking, toggleGroupSetting, getGroupSettings, getGroupOverview } = await import('../src/db/queries.js');
+  const { getRanking, getParticipantSummary, toggleGroupSetting, getGroupSettings, getGroupOverview } = await import('../src/db/queries.js');
   const { getMessageHistory, getDailyRecord, getLongestStreak, getGroupStatistics, getWinnerHistory } = await import('../src/db/analytics.js');
   const { createFeedback, markFeedbackNotified } = await import('../src/db/feedback.js');
   const { recordBotError, getRecentBotErrors, clearBotErrors, getLastPublication, enqueueAdminNotification, getPendingAdminNotifications, markAdminNotificationSent, markAdminNotificationFailed } = await import('../src/db/diagnostics.js');
@@ -76,6 +76,10 @@ test('integra consultas, analítica, silencios, feedback y publicaciones en Post
     const daily = await getRanking(groupJid, 'daily', new Date('2026-11-23T12:00:00Z'));
     assert.equal(daily[0].name, 'Bob');
     assert.equal(daily[0].points, 3);
+    const summary = await getParticipantSummary(groupJid, ana, new Date('2026-11-24T12:00:00Z'));
+    assert.equal(summary.daily.points, 2);
+    assert.equal(summary.global.points, 4);
+    assert.equal(summary.totalMessages, 5);
     const history = await getMessageHistory(groupJid, ana);
     assert.equal(history.length, 5);
     assert.ok(new Date(history[0].sentAt) < new Date(history[4].sentAt));
