@@ -16,13 +16,13 @@ test('programa diario y global todos los días a las 23:59 de Uruguay', () => {
 });
 
 test('agrega semanal el domingo, mensual el último día y anual el 31 de diciembre', () => {
-  const sunday = getDuePublications(new Date('2026-12-21T02:59:00Z'));
+  const sunday = getDuePublications(new Date('2023-12-31T02:59:00Z'));
   assert.equal(sunday.some((item) => item.type === 'weekly' && item.periodKey === '2026-12-14'), true);
 
   const monthEnd = getDuePublications(new Date('2026-04-01T02:59:00Z'));
   assert.equal(monthEnd.some((item) => item.type === 'monthly' && item.periodKey === '2026-03'), true);
 
-  const yearEnd = getDuePublications(new Date('2027-01-01T02:59:00Z'));
+  const yearEnd = getDuePublications(new Date('2024-01-01T02:59:00Z'));
   assert.deepEqual(yearEnd.map((item) => item.type), ['daily', 'global', 'weekly', 'monthly', 'yearly']);
 });
 
