@@ -15,8 +15,11 @@ En desarrollo. La base del proyecto incluye:
 - Cálculo de rankings diarios, globales, semanales, mensuales y anuales, con desempate temporal.
 - Consultas de rankings y comandos iniciales: `!diario`, `!global`, `!top10`, `!semanal`, `!mes`, `!año`, `!podio`, `!mis puntos`, `!participantes`, `!estado`, `!configuracion`, `!info`, `!reglas` y `!ayuda`.
 - Cálculo aislado y probado de límites de períodos calendario.
+- Publicador automático diario y global, semanal los domingos, mensual al cierre de mes y anual el 31 de diciembre, siempre a las 23:59 de Uruguay.
+- Publicaciones persistentes e idempotentes, con control de reintentos y progreso por mensaje para reducir duplicados tras fallos.
+- Mensajes de ranking separados, felicitaciones por tipo y mensaje especial de Año Nuevo.
 
-Todavía faltan comandos históricos y administrativos, rankings programados, felicitaciones, silencios operativos, historial, récords, rachas, sugerencias/denuncias, notificaciones al administrador, exportación Excel y despliegue. No usar en producción hasta completar esas partes y probar la sesión real.
+Todavía faltan comandos históricos y administrativos, silencios operativos por comando, historial, récords, rachas, sugerencias/denuncias, notificaciones al administrador, exportación Excel y despliegue. La entrega de WhatsApp no puede ser exactamente una vez ante una caída entre el envío y la confirmación en PostgreSQL; el progreso guardado minimiza duplicados, pero no elimina esa ventana. No usar en producción hasta completar esas partes y probar la sesión real.
 
 ## Requisitos
 
@@ -31,8 +34,9 @@ Todavía faltan comandos históricos y administrativos, rankings programados, fe
 3. Completar `DATABASE_URL` y, cuando se conozca, `WHATSAPP_GROUP_JID`.
 4. Crear las tablas: `npm run migrate`.
 5. Ejecutar las pruebas: `npm test`.
-6. Revisar sintaxis: `npm run check`.
-7. Iniciar: `npm start`.
+6. El publicador automático se activa cuando WhatsApp conecta y `WHATSAPP_GROUP_JID` está configurado. Se debe aplicar la migración con `npm run migrate` para habilitar el estado y los reintentos de publicaciones.
+7. Revisar sintaxis: `npm run check`.
+8. Iniciar: `npm start`.
 
 El QR aparecerá en la consola. Escanearlo desde WhatsApp > Dispositivos vinculados.
 
