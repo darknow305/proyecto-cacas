@@ -17,6 +17,7 @@ En desarrollo. La base del proyecto incluye:
 - Analítica histórica: `!historial`, `!record`, `!racha`, `!ganadores` y `!estadisticas grupo`; las respuestas extensas se dividen en varios mensajes.
 - Controles administrativos `!silencio`, `!silencioranking`, `!errores` y `!limpiarerrores confirmar`, protegidos por `WHATSAPP_ADMIN_JID` y con auditoría de cambios.
 - Registro persistente de errores de comandos, sincronización de participantes, procesamiento de mensajes y publicaciones automáticas.
+- `!sugerencias [propuesta]` y `!denunciar [motivo]`: guardan el remitente y la fecha, y envían el contenido en privado al administrador cuando está configurado.
 - `!estado` informa conexión, actividad reciente y última publicación guardada.
 - Cálculo aislado y probado de límites de períodos calendario.
 - Publicador automático diario y global, semanal los domingos, mensual al cierre de mes y anual el 31 de diciembre, siempre a las 23:59 de Uruguay.
@@ -25,7 +26,7 @@ En desarrollo. La base del proyecto incluye:
 - `!silencio` pausa bienvenidas, avisos de regreso y felicitaciones (incluido Año Nuevo), sin pausar conteo ni rankings.
 - `!silencioranking` pausa las publicaciones automáticas diarias, globales, semanales, mensuales y anuales; las consultas manuales siguen disponibles.
 
-Todavía faltan sugerencias/denuncias, notificaciones privadas proactivas al administrador, exportación Excel y despliegue. La entrega de WhatsApp no puede ser exactamente una vez ante una caída entre el envío y la confirmación en PostgreSQL; el progreso guardado minimiza duplicados, pero no elimina esa ventana. No usar en producción hasta completar esas partes y probar la sesión real.
+Todavía faltan notificaciones privadas proactivas por desconexión/reconexión, exportación Excel y despliegue. La entrega de WhatsApp no puede ser exactamente una vez ante una caída entre el envío y la confirmación en PostgreSQL; el progreso guardado minimiza duplicados, pero no elimina esa ventana. No usar en producción hasta completar esas partes y probar la sesión real.
 
 ## Requisitos
 
