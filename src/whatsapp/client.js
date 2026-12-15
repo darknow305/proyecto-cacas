@@ -7,6 +7,7 @@ import pino from 'pino';
 import { config } from '../config.js';
 import { parseCountableMessage } from '../core/message-parser.js';
 import { recordCountableMessage } from '../db/messages.js';
+import { markParticipantLeft, registerJoinedParticipant, syncGroupMembers } from '../db/participants.js';
 
 const logger = pino({ level: config.logLevel });
 
@@ -42,6 +43,12 @@ export async function startWhatsApp() {
 
     if (connection === 'open') {
       logger.info({ account: normalizeJid(socket.user?.id) }, 'WhatsApp conectado.');
+      if (config.groupJid) {
+        socket.groupMetadata(config.groupJid).then(async (metadata) => {
+          await syncGroupMembers(config.groupJid, metadata.subject, metadata.participants ?? []);
+          logger.info({ group: metadata.subject, members: metadata.participants?.length ?? 0 }, 'Participantes del grupo sincronizados.');
+        }).catch((error) => logger.error({ err: error }, 'No se pudo sincronizar la lista de participantes.'));
+      }
       if (!config.groupJid) {
         logger.warn('Falta WHATSAPP_GROUP_JID. La sesión está conectada, pero todavía no se contabilizarán mensajes de ningún grupo.');
       }
@@ -57,6 +64,29 @@ export async function startWhatsApp() {
         }), 3000);
       } else {
         logger.error('La sesión de WhatsApp fue cerrada desde el dispositivo. Se necesita volver a vincular mediante QR.');
+      }
+    }
+  });
+
+  socket.ev.on('group-participants.update', async (event) => {
+    if (!config.groupJid || event.id !== config.groupJid) return;
+    for (const participant of event.participants ?? []) {
+      const jid = normalizeJid(participant);
+      try {
+        if (event.action === 'remove') {
+          await markParticipantLeft(event.id, jid);
+        } else if (event.action === 'add') {
+          const metadata = await socket.groupMetadata(event.id);
+          const member = metadata.participants?.find((item) => normalizeJid(item.id) === jid);
+          const displayName = member?.name || member?.notify || jid;
+          const status = await registerJoinedParticipant(event.id, jid, displayName);
+          const welcome = status.wasAway
+            ? `¡${displayName} volvió a la mierda cual ave fénix!`
+            : '¡Bienvenido al grupo de mierda! 💩';
+          await socket.sendMessage(event.id, { text: welcome });
+        }
+      } catch (error) {
+        logger.error({ err: error, participant: jid, action: event.action }, 'No se pudo actualizar un participante del grupo.');
       }
     }
   });
