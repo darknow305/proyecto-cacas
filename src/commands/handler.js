@@ -4,10 +4,12 @@ import { isMainAdmin } from './admin-auth.js';
 import { getPodium } from '../core/rankings.js';
 import { getMessageHistory, getDailyRecord, getLongestStreak, getGroupStatistics, getWinnerHistory } from '../db/analytics.js';
 import { buildHistoryMessages, buildWinnerHistoryMessages, chunkTextLines, formatUruguayTimestamp } from '../core/analytics-format.js';
-import { getRecentBotErrors, clearBotErrors, getLastPublication, recordBotError } from '../db/diagnostics.js';
+import { getRecentBotErrors, clearBotErrors, getLastPublication, recordBotError, recordAdminEvent } from '../db/diagnostics.js';
 import { createFeedback, markFeedbackNotified, markFeedbackNotificationFailed } from '../db/feedback.js';
 import { getExportMessages, getExportPublications } from '../db/export.js';
 import { buildGroupExport } from '../core/export-workbook.js';
+
+let restartScheduled = false;
 
 function normalizeJid(jid) {
   return jid?.replace(/:\d+@/, '@') ?? null;
@@ -94,6 +96,7 @@ const HELP = `🤖 *Comandos disponibles*
 !sugerencias [propuesta] — enviar una sugerencia al administrador
 !denunciar [motivo] — enviar una denuncia privada al administrador
 !exportar — generar Excel con los datos del grupo (administrador)
+!reiniciar — reinicio controlado del bot (administrador)
 !participantes — participantes, puntos y estado
 !estado — estado de la información registrada
 !configuracion — configuración general
@@ -271,6 +274,18 @@ export async function handleGroupCommand(socket, rawMessage) {
             response = 'Tu mensaje quedó guardado, pero no se pudo entregar la notificación privada al administrador. El fallo quedó registrado.';
           }
         }
+      }
+    } else if (name === '!reiniciar') {
+      if (args.length !== 0) response = 'Uso: !reiniciar';
+      else if (!config.adminJid || !isMainAdmin(senderJid, config.adminJid)) {
+        response = '⛔ Este comando está reservado al administrador principal.';
+      } else if (restartScheduled) {
+        response = '♻️ Ya hay un reinicio controlado programado.';
+      } else {
+        await recordAdminEvent(groupJid, senderJid, 'controlled_restart', { requestedAt: new Date().toISOString() });
+        restartScheduled = true;
+        restartAfterReply = true;
+        response = '♻️ Reinicio controlado solicitado. Los datos guardados en PostgreSQL se conservarán.';
       }
     } else if (name === '!exportar') {
       if (args.length !== 0) response = 'Uso: !exportar';
