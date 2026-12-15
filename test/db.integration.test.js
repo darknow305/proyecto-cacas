@@ -149,7 +149,7 @@ test('integra consultas, analítica, silencios, feedback y publicaciones en Post
     }), null);
 
     assert.equal((await getExportMessages(groupJid)).length, 12);
-    assert.equal((await getExportPublications(groupJid)).length, 1);
+    assert.equal((await getExportPublications(groupJid)).length, 2);
 
     // La misma entrega simultánea (notify + recuperación) debe sumar un único punto.
     const { recordCountableMessage, getGroupMessageCount } = await import('../src/db/messages.js');
