@@ -127,6 +127,9 @@ CREATE TABLE IF NOT EXISTS admin_notifications (
 CREATE INDEX IF NOT EXISTS admin_notifications_pending_idx
   ON admin_notifications (admin_jid, status, id);
 
+ALTER TABLE admin_notifications
+  ADD COLUMN IF NOT EXISTS last_attempt_at TIMESTAMPTZ;
+
 
 -- Última conexión confirmada por grupo. Se usa como límite inferior
 -- para revisar mensajes entregados por la sincronización incremental.
