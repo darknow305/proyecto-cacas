@@ -8,7 +8,7 @@ test('integra consultas, analítica, silencios, feedback y publicaciones en Post
   const { getRanking, toggleGroupSetting, getGroupSettings, getGroupOverview } = await import('../src/db/queries.js');
   const { getMessageHistory, getDailyRecord, getLongestStreak, getGroupStatistics, getWinnerHistory } = await import('../src/db/analytics.js');
   const { createFeedback, markFeedbackNotified } = await import('../src/db/feedback.js');
-  const { recordBotError, getRecentBotErrors, clearBotErrors, getLastPublication, enqueueAdminNotification, getPendingAdminNotifications, markAdminNotificationSent } = await import('../src/db/diagnostics.js');
+  const { recordBotError, getRecentBotErrors, clearBotErrors, getLastPublication, enqueueAdminNotification, getPendingAdminNotifications, markAdminNotificationSent, markAdminNotificationFailed } = await import('../src/db/diagnostics.js');
   const { claimPublication, claimRetryablePublications, advancePublication, markPublicationSent, markPublicationFailed } = await import('../src/db/publications.js');
   const { getExportMessages, getExportPublications } = await import('../src/db/export.js');
   const { getLastWhatsAppConnection, markWhatsAppConnected } = await import('../src/db/recovery.js');
@@ -134,6 +134,28 @@ test('integra consultas, analítica, silencios, feedback y publicaciones en Post
     assert.equal(notified, true);
     assert.equal(privateMessages.at(-1).jid, 'admin@s.whatsapp.net');
     assert.equal(privateMessages.at(-1).text, 'Aviso privado de prueba');
+
+    const failedNotificationId = await enqueueAdminNotification(
+      'admin@s.whatsapp.net', groupJid, 'test_failure', 'Aviso con fallo simulado'
+    );
+    await markAdminNotificationFailed(failedNotificationId, new Error('fallo simulado'));
+    assert.equal(
+      (await getPendingAdminNotifications('admin@s.whatsapp.net')).some((item) => item.id === failedNotificationId),
+      false
+    );
+    await query(
+      'UPDATE admin_notifications SET last_attempt_at = NOW() - INTERVAL \'31 seconds\' WHERE id = $1',
+      [failedNotificationId]
+    );
+    assert.equal(
+      (await getPendingAdminNotifications('admin@s.whatsapp.net')).some((item) => item.id === failedNotificationId),
+      true
+    );
+    await query('UPDATE admin_notifications SET attempts = 5 WHERE id = $1', [failedNotificationId]);
+    assert.equal(
+      (await getPendingAdminNotifications('admin@s.whatsapp.net')).some((item) => item.id === failedNotificationId),
+      false
+    );
 
     const publication = await claimPublication(groupJid, 'daily', '2026-11-23', { messages: [{ text: 'ranking' }] });
     assert.ok(publication.id);
