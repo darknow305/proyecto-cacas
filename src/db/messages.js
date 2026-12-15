@@ -42,10 +42,10 @@ export async function recordCountableMessage(message, participant) {
       await client.query(
         `UPDATE participants
          SET phone_number = COALESCE($3, phone_number),
-             display_name = $4,
+             display_name = CASE WHEN $5::boolean THEN display_name ELSE $4 END,
              last_seen_at = NOW()
          WHERE group_jid = $1 AND participant_jid = $2`,
-        [message.groupJid, message.participantJid, participant.phoneNumber ?? null, participant.displayName]
+        [message.groupJid, message.participantJid, participant.phoneNumber ?? null, participant.displayName, participant.isHistorical === true]
       );
     }
 
