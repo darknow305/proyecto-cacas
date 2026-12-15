@@ -4,7 +4,7 @@ import { isMainAdmin } from './admin-auth.js';
 import { getPodium } from '../core/rankings.js';
 import { getMessageHistory, getDailyRecord, getLongestStreak, getGroupStatistics, getWinnerHistory } from '../db/analytics.js';
 import { buildHistoryMessages, buildWinnerHistoryMessages, chunkTextLines, formatUruguayTimestamp } from '../core/analytics-format.js';
-import { getRecentBotErrors, clearBotErrors, getLastPublication, recordBotError, recordAdminEvent } from '../db/diagnostics.js';
+import { getRecentBotErrors, clearBotErrors, getLastPublication, recordBotError, recordAdminEvent, enqueueAdminNotification } from '../db/diagnostics.js';
 import { createFeedback, markFeedbackNotified, markFeedbackNotificationFailed } from '../db/feedback.js';
 import { getExportMessages, getExportPublications } from '../db/export.js';
 import { buildGroupExport } from '../core/export-workbook.js';
@@ -283,6 +283,7 @@ export async function handleGroupCommand(socket, rawMessage) {
         response = '♻️ Ya hay un reinicio controlado programado.';
       } else {
         await recordAdminEvent(groupJid, senderJid, 'controlled_restart', { requestedAt: new Date().toISOString() });
+        await enqueueAdminNotification(config.adminJid, groupJid, 'restart_completed', '♻️ El administrador solicitó un reinicio controlado. El bot volverá a conectarse y conservará los datos de PostgreSQL.');
         restartScheduled = true;
         restartAfterReply = true;
         response = '♻️ Reinicio controlado solicitado. Los datos guardados en PostgreSQL se conservarán.';
