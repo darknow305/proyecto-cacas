@@ -52,6 +52,7 @@ async function deliverClaim(socket, groupJid, publication) {
 async function retryFailed(socket, groupJid) {
   const retryable = await claimRetryablePublications(groupJid, 5);
   for (const publication of retryable) {
+    if (activeSocket !== socket) break;
     await deliverClaim(socket, groupJid, publication);
   }
 }
@@ -61,7 +62,9 @@ async function publishDue(socket, groupJid, due) {
   if (settings.silenceRankings) return;
 
   for (const item of due) {
+    if (activeSocket !== socket) return;
     const ranking = await getRanking(groupJid, item.type, item.value);
+    if (activeSocket !== socket) return;
     const payload = buildPublicationPayload(item.type, item.periodKey, item.value, ranking);
     const publication = await claimPublication(groupJid, item.type, item.periodKey, payload);
     if (publication) await deliverClaim(socket, groupJid, publication);
