@@ -27,7 +27,7 @@ En desarrollo. La base del proyecto incluye:
 - `!silencio` pausa bienvenidas, avisos de regreso y felicitaciones (incluido Año Nuevo), sin pausar conteo ni rankings.
 - `!silencioranking` pausa las publicaciones automáticas diarias, globales, semanales, mensuales y anuales; las consultas manuales siguen disponibles.
 
-Todavía faltan notificaciones privadas proactivas por desconexión/reconexión, notificaciones privadas proactivas por desconexión/reconexión y despliegue. La entrega de WhatsApp no puede ser exactamente una vez ante una caída entre el envío y la confirmación en PostgreSQL; el progreso guardado minimiza duplicados, pero no elimina esa ventana. No usar en producción hasta completar esas partes y probar la sesión real.
+Todavía faltan notificaciones privadas proactivas por desconexión/reconexión y despliegue. La entrega de WhatsApp no puede ser exactamente una vez ante una caída entre el envío y la confirmación en PostgreSQL; el progreso guardado minimiza duplicados, pero no elimina esa ventana. No usar en producción hasta completar esas partes y probar la sesión real.
 
 ## Requisitos
 
