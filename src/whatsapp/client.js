@@ -69,7 +69,7 @@ export async function startWhatsApp() {
     for (const rawMessage of messages) {
       try {
         const botJid = normalizeJid(socket.user?.id);
-        const parsed = parseCountableMessage(rawMessage, { botJid });
+        const parsed = parseCountableMessage(rawMessage, { botJid, ignoredBotJids: config.ignoredBotJids });
         if (!parsed) continue;
 
         if (!config.groupJid) {
