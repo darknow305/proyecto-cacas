@@ -75,6 +75,8 @@ export async function getPendingAdminNotifications(adminJid, limit = 10) {
   const result = await query(
     `SELECT id, message FROM admin_notifications
      WHERE admin_jid = $1 AND status = 'pending'
+       AND attempts < 5
+       AND (last_attempt_at IS NULL OR last_attempt_at < NOW() - INTERVAL '30 seconds')
      ORDER BY id ASC LIMIT $2`,
     [adminJid, Math.min(Math.max(Number(limit) || 10, 1), 50)]
   );
@@ -84,7 +86,7 @@ export async function getPendingAdminNotifications(adminJid, limit = 10) {
 export async function markAdminNotificationSent(id) {
   await query(
     `UPDATE admin_notifications
-     SET status = 'sent', sent_at = NOW(), last_error = NULL
+     SET status = 'sent', sent_at = NOW(), last_attempt_at = NOW(), last_error = NULL
      WHERE id = $1 AND status = 'pending'`,
     [id]
   );
@@ -93,7 +95,7 @@ export async function markAdminNotificationSent(id) {
 export async function markAdminNotificationFailed(id, error) {
   await query(
     `UPDATE admin_notifications
-     SET attempts = attempts + 1, last_error = $2
+     SET attempts = attempts + 1, last_attempt_at = NOW(), last_error = $2
      WHERE id = $1 AND status = 'pending'`,
     [id, String(error?.message ?? error).slice(0, 2000)]
   );
