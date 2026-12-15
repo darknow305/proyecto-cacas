@@ -183,6 +183,7 @@ test('integra consultas, analítica, silencios, feedback y publicaciones en Post
     );
     assert.deepEqual(rollbackState.rows[0], { groups: 0, participants: 0, messages: 0 });
   } finally {
+    await query('DELETE FROM groups WHERE jid = $1', ['rollback-integration@g.us']);
     await query('DELETE FROM bot_errors WHERE group_jid = $1', [groupJid]);
     await query('DELETE FROM admin_notifications WHERE group_jid = $1', [groupJid]);
     await query('DELETE FROM admin_events WHERE group_jid = $1', [groupJid]);
