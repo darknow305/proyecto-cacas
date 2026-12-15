@@ -354,6 +354,7 @@ export async function handleGroupCommand(socket, rawMessage) {
     restartScheduled = false;
     return shouldRestart ? 'restart' : true;
   } catch (error) {
+    restartScheduled = false;
     console.error('Error ejecutando comando', name, error);
     await recordBotError(groupJid, 'command:' + name, error, { senderJid });
     await notifyAdmin(socket, groupJid, 'command_error', '⚠️ Falló el comando ' + name + ': ' + String(error?.message ?? error).slice(0, 1200));
