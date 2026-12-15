@@ -14,12 +14,15 @@ En desarrollo. La base del proyecto incluye:
 - Filtro para contabilizar únicamente el grupo configurado.
 - Cálculo de rankings diarios, globales, semanales, mensuales y anuales, con desempate temporal.
 - Consultas de rankings y comandos iniciales: `!diario`, `!global`, `!top10`, `!semanal`, `!mes`, `!año`, `!podio`, `!mis puntos`, `!participantes`, `!estado`, `!configuracion`, `!info`, `!reglas` y `!ayuda`.
+- Controles administrativos `!silencio` y `!silencioranking`, protegidos por `WHATSAPP_ADMIN_JID` y con auditoría de cambios.
 - Cálculo aislado y probado de límites de períodos calendario.
 - Publicador automático diario y global, semanal los domingos, mensual al cierre de mes y anual el 31 de diciembre, siempre a las 23:59 de Uruguay.
 - Publicaciones persistentes e idempotentes, con control de reintentos y progreso por mensaje para reducir duplicados tras fallos.
 - Mensajes de ranking separados, felicitaciones por tipo y mensaje especial de Año Nuevo.
+- `!silencio` pausa bienvenidas, avisos de regreso y felicitaciones (incluido Año Nuevo), sin pausar conteo ni rankings.
+- `!silencioranking` pausa las publicaciones automáticas diarias, globales, semanales, mensuales y anuales; las consultas manuales siguen disponibles.
 
-Todavía faltan comandos históricos y administrativos, silencios operativos por comando, historial, récords, rachas, sugerencias/denuncias, notificaciones al administrador, exportación Excel y despliegue. La entrega de WhatsApp no puede ser exactamente una vez ante una caída entre el envío y la confirmación en PostgreSQL; el progreso guardado minimiza duplicados, pero no elimina esa ventana. No usar en producción hasta completar esas partes y probar la sesión real.
+Todavía faltan comandos históricos y administrativos adicionales, historial, récords, rachas, sugerencias/denuncias, notificaciones al administrador, exportación Excel y despliegue. La entrega de WhatsApp no puede ser exactamente una vez ante una caída entre el envío y la confirmación en PostgreSQL; el progreso guardado minimiza duplicados, pero no elimina esa ventana. No usar en producción hasta completar esas partes y probar la sesión real.
 
 ## Requisitos
 
@@ -46,7 +49,7 @@ El QR aparecerá en la consola. Escanearlo desde WhatsApp > Dispositivos vincula
 - `DATABASE_SSL`: usar `true` cuando el proveedor requiera SSL.
 - `WHATSAPP_AUTH_DIR`: directorio donde se guarda la sesión de WhatsApp.
 - `WHATSAPP_GROUP_JID`: identificador del grupo que se contabilizará.
-- `WHATSAPP_ADMIN_JID`: JID del administrador principal (se utilizará en la etapa de comandos y avisos).
+- `WHATSAPP_ADMIN_JID`: JID del administrador principal; obligatorio para habilitar `!silencio` y `!silencioranking`. Si no está configurado, ambos comandos quedan bloqueados.
 - `WHATSAPP_IGNORED_BOT_JIDS`: JIDs conocidos de otros bots, separados por comas.
 - `TZ`: debe ser `America/Montevideo`.
 
