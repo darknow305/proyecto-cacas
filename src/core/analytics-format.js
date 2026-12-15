@@ -22,6 +22,10 @@ export function formatUruguayTimestamp(value) {
 }
 
 export function chunkTextLines(lines, maxLength = 3200) {
+  const safeMaxLength = Number.isFinite(Number(maxLength)) && Number(maxLength) > 0
+    ? Math.floor(Number(maxLength))
+    : 3200;
+  maxLength = Math.max(1, safeMaxLength);
   const chunks = [];
   let current = '';
   for (const original of lines) {
