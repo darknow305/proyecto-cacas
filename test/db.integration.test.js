@@ -1,0 +1,114 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+const enabled = Boolean(process.env.DATABASE_URL);
+
+test('integra consultas, analítica, silencios, feedback y publicaciones en PostgreSQL', { skip: !enabled }, async () => {
+  const { query, closeDatabase } = await import('../src/db/index.js');
+  const { getRanking, toggleGroupSetting, getGroupSettings, getGroupOverview } = await import('../src/db/queries.js');
+  const { getMessageHistory, getDailyRecord, getLongestStreak, getGroupStatistics, getWinnerHistory } = await import('../src/db/analytics.js');
+  const { createFeedback, markFeedbackNotified } = await import('../src/db/feedback.js');
+  const { recordBotError, getRecentBotErrors, clearBotErrors, getLastPublication, enqueueAdminNotification, getPendingAdminNotifications, markAdminNotificationSent } = await import('../src/db/diagnostics.js');
+  const { claimPublication, advancePublication, markPublicationSent } = await import('../src/db/publications.js');
+  const { getExportMessages, getExportPublications } = await import('../src/db/export.js');
+  const groupJid = 'ci-integration@g.us';
+  const ana = 'ana@s.whatsapp.net';
+  const bob = 'bob@s.whatsapp.net';
+  const cora = 'cora@s.whatsapp.net';
+
+  try {
+    await query('DELETE FROM bot_errors WHERE group_jid = $1', [groupJid]);
+    await query('DELETE FROM groups WHERE jid = $1', [groupJid]);
+    await query('INSERT INTO groups (jid, subject) VALUES ($1, $2)', [groupJid, 'Grupo de integración']);
+
+    for (const [jid, name] of [[ana, 'Ana'], [bob, 'Bob'], [cora, 'Cora']]) {
+      await query(
+        'INSERT INTO participants (group_jid, participant_jid, display_name) VALUES ($1, $2, $3)',
+        [groupJid, jid, name]
+      );
+    }
+
+    const messages = [
+      [ana, 'a1', '2026-11-23T14:00:00Z', '2026-11-23'],
+      [ana, 'a2', '2026-11-23T14:01:00Z', '2026-11-23'],
+      [ana, 'a3', '2026-11-24T14:00:00Z', '2026-11-24'],
+      [ana, 'a4', '2026-11-24T14:01:00Z', '2026-11-24'],
+      [ana, 'a5', '2026-11-25T14:00:00Z', '2026-11-25'],
+      [bob, 'b1', '2026-11-23T14:00:00Z', '2026-11-23'],
+      [bob, 'b2', '2026-11-23T14:01:00Z', '2026-11-23'],
+      [bob, 'b3', '2026-11-23T14:02:00Z', '2026-11-23'],
+      [bob, 'b4', '2026-11-24T14:03:00Z', '2026-11-24'],
+      [cora, 'c1', '2026-11-23T14:00:00Z', '2026-11-23'],
+      [cora, 'c2', '2026-11-23T14:01:00Z', '2026-11-23'],
+      [cora, 'c3', '2026-11-23T14:02:00Z', '2026-11-23']
+    ];
+    for (const [jid, id, sentAt, localDate] of messages) {
+      await query(
+        `INSERT INTO counted_messages
+           (group_jid, participant_jid, whatsapp_message_id, sent_at, local_date, message_kind)
+         VALUES ($1, $2, $3, $4, $5::date, 'text')`,
+        [groupJid, jid, id, sentAt, localDate]
+      );
+    }
+
+    const daily = await getRanking(groupJid, 'daily', new Date('2026-11-23T12:00:00Z'));
+    assert.equal(daily[0].name, 'Bob');
+    assert.equal(daily[0].points, 3);
+    const history = await getMessageHistory(groupJid, ana);
+    assert.equal(history.length, 5);
+    assert.ok(new Date(history[0].sentAt) < new Date(history[4].sentAt));
+
+    const records = await getDailyRecord(groupJid, '2026-12-01');
+    assert.equal(records[0].points, 3);
+    assert.deepEqual(new Set(records.map((row) => row.name)), new Set(['Bob', 'Cora']));
+
+    const streak = await getLongestStreak(groupJid);
+    assert.equal(streak.days, 3);
+    assert.equal(streak.winners[0].name, 'Ana');
+
+    const winners = await getWinnerHistory(groupJid, '2027-01-01');
+    assert.equal(winners.find((item) => item.type === 'weekly' && item.period === '2026-11-23').winners[0].name, 'Ana');
+    assert.equal(winners.find((item) => item.type === 'monthly' && item.period === '2026-11').winners[0].name, 'Ana');
+    assert.equal(winners.find((item) => item.type === 'yearly' && item.period === '2026').winners[0].name, 'Ana');
+
+    const stats = await getGroupStatistics(groupJid, '2026-11-26');
+    assert.equal(stats.totalMessages, 12);
+    assert.equal(stats.registeredParticipants, 3);
+    assert.equal(stats.dailyRecord, 3);
+
+    assert.equal(await toggleGroupSetting(groupJid, 'rankings', 'admin@s.whatsapp.net'), true);
+    assert.equal((await getGroupSettings(groupJid)).silenceRankings, true);
+    assert.equal(await toggleGroupSetting(groupJid, 'rankings', 'admin@s.whatsapp.net'), false);
+
+    const overview = await getGroupOverview(groupJid);
+    assert.equal(overview.group_subject, 'Grupo de integración');
+
+    const feedback = await createFeedback(groupJid, ana, 'suggestion', 'Agregar un comando de prueba');
+    assert.ok(feedback.id);
+    await markFeedbackNotified(feedback.id);
+
+    await recordBotError(groupJid, 'integration_test', new Error('Error de prueba'));
+    assert.equal((await getRecentBotErrors(groupJid)).length, 1);
+    await clearBotErrors(groupJid, 'admin@s.whatsapp.net');
+    assert.equal((await getRecentBotErrors(groupJid)).length, 0);
+
+    const notificationId = await enqueueAdminNotification('admin@s.whatsapp.net', groupJid, 'test', 'Aviso de prueba');
+    assert.equal((await getPendingAdminNotifications('admin@s.whatsapp.net')).some((item) => item.id === notificationId), true);
+    await markAdminNotificationSent(notificationId);
+
+    const publication = await claimPublication(groupJid, 'daily', '2026-11-23', { messages: [{ text: 'ranking' }] });
+    assert.ok(publication.id);
+    await advancePublication(publication.id, 1);
+    await markPublicationSent(publication.id);
+    assert.equal((await getLastPublication(groupJid)).status, 'sent');
+
+    assert.equal((await getExportMessages(groupJid)).length, 12);
+    assert.equal((await getExportPublications(groupJid)).length, 1);
+  } finally {
+    await query('DELETE FROM bot_errors WHERE group_jid = $1', [groupJid]);
+    await query('DELETE FROM admin_notifications WHERE group_jid = $1', [groupJid]);
+    await query('DELETE FROM admin_events WHERE group_jid = $1', [groupJid]);
+    await query('DELETE FROM groups WHERE jid = $1', [groupJid]);
+    await closeDatabase();
+  }
+});
