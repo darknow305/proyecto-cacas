@@ -39,5 +39,7 @@ jobs:
         run: npm run check
       - name: Aplicar esquema PostgreSQL
         run: npm run migrate
+      - name: Verificar que la migración sea idempotente
+        run: npm run migrate
       - name: Ejecutar pruebas
         run: npm test
