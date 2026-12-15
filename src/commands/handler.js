@@ -3,7 +3,8 @@ import { getRanking, getParticipantSummary, getGroupOverview, getParticipants, g
 import { isMainAdmin } from './admin-auth.js';
 import { getPodium } from '../core/rankings.js';
 import { getMessageHistory, getDailyRecord, getLongestStreak, getGroupStatistics, getWinnerHistory } from '../db/analytics.js';
-import { buildHistoryMessages, buildWinnerHistoryMessages, chunkTextLines } from '../core/analytics-format.js';
+import { buildHistoryMessages, buildWinnerHistoryMessages, chunkTextLines, formatUruguayTimestamp } from '../core/analytics-format.js';
+import { getRecentBotErrors, clearBotErrors, getLastPublication } from '../db/diagnostics.js';
 
 function normalizeJid(jid) {
   return jid?.replace(/:\d+@/, '@') ?? null;
@@ -85,6 +86,8 @@ const HELP = `🤖 *Comandos disponibles*
 !racha — récord de días consecutivos con puntos
 !ganadores — historial de ganadores diarios, semanales, mensuales y anuales
 !estadisticas grupo — estadísticas generales del grupo
+!errores — últimos errores técnicos (administrador)
+!limpiarerrores confirmar — limpiar errores (administrador)
 !participantes — participantes, puntos y estado
 !estado — estado de la información registrada
 !configuracion — configuración general
@@ -230,9 +233,45 @@ export async function handleGroupCommand(socket, rawMessage) {
         '\nPromedio diario desde el primer punto: ' + stats.averagePerDay +
         '\nPrimer día de actividad: ' + (stats.firstDay ? formatDate(new Date(stats.firstDay + 'T12:00:00Z')) : 'sin actividad') +
         '\nRécord diario: ' + stats.dailyRecord + ' puntos';
+    } else if (name === '!errores') {
+      if (args.length !== 0) response = 'Uso: !errores';
+      else if (!config.adminJid || !isMainAdmin(senderJid, config.adminJid)) {
+        response = '⛔ Este comando está reservado al administrador principal.';
+      } else {
+        const errors = await getRecentBotErrors(groupJid, 20);
+        if (!errors.length) response = '✅ No hay errores técnicos registrados para este grupo.';
+        else {
+          const lines = errors.map((item) =>
+            '• ' + formatUruguayTimestamp(item.createdAt) + ' — ' + item.operation +
+            ': ' + item.message.replace(/\\s+/g, ' ').slice(0, 500)
+          );
+          responseMessages = chunkTextLines(lines, 3000).map((chunk, index) => ({
+            text: '🛠️ *Últimos errores técnicos*' +
+              (index ? ' (continuación ' + (index + 1) + ')' : '') + '\n\n' + chunk
+          }));
+        }
+      }
+    } else if (name === '!limpiarerrores') {
+      if (!config.adminJid || !isMainAdmin(senderJid, config.adminJid)) {
+        response = '⛔ Este comando está reservado al administrador principal.';
+      } else if (args.length === 0) {
+        response = '⚠️ Para confirmar la limpieza, enviá exactamente: !limpiarerrores confirmar';
+      } else if (args.length !== 1 || args[0].toLowerCase() !== 'confirmar') {
+        response = 'Uso: !limpiarerrores confirmar';
+      } else {
+        await clearBotErrors(groupJid, senderJid);
+        response = '🧹 Historial de errores técnicos limpiado. Los puntos, participantes, rankings y publicaciones no fueron modificados.';
+      }
     } else if (name === '!estado' && args.length === 0) {
-      const overview = await getGroupOverview(groupJid);
-      response = `ℹ️ *Estado del contador*\nConexión: conectado (comando recibido)\nGrupo: ${overview.group_subject ?? groupJid}\nMensajes contabilizados: ${overview.counted_messages}\nParticipantes registrados: ${overview.registered_participants}\nÚltimo mensaje contado: ${overview.last_message_at ? new Date(overview.last_message_at).toLocaleString('es-UY', { timeZone: 'America/Montevideo' }) : 'ninguno'}`;
+      const [overview, lastPublication] = await Promise.all([
+        getGroupOverview(groupJid),
+        getLastPublication(groupJid)
+      ]);
+      const publicationText = lastPublication
+        ? lastPublication.type + ' (' + lastPublication.periodKey + ') — ' + lastPublication.status +
+          (lastPublication.publishedAt ? ', ' + formatUruguayTimestamp(lastPublication.publishedAt) : '')
+        : 'ninguna registrada';
+      response = `ℹ️ *Estado del contador*\nConexión: ${socket.user?.id ? 'conectado' : 'desconectado'}\nGrupo: ${overview.group_subject ?? groupJid}\nMensajes contabilizados: ${overview.counted_messages}\nParticipantes registrados: ${overview.registered_participants}\nÚltimo mensaje contado: ${overview.last_message_at ? formatUruguayTimestamp(overview.last_message_at) : 'ninguno'}\nÚltima publicación: ${publicationText}`;
     } else if (name === '!configuracion' && args.length === 0) {
       const [overview, settings] = await Promise.all([getGroupOverview(groupJid), getGroupSettings(groupJid)]);
       response = `⚙️ *Configuración*\nZona horaria: America/Montevideo\nPublicación diaria: 23:59\nGrupo: ${overview.group_subject ?? groupJid}\nSilencio automático: ${settings.silenceAutomatic ? 'activado' : 'desactivado'}\nSilencio de rankings: ${settings.silenceRankings ? 'activado' : 'desactivado'}`;
