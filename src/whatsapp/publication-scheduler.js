@@ -2,6 +2,7 @@ import { config } from '../config.js';
 import { getDuePublications } from '../core/publication-schedule.js';
 import { buildPublicationPayload } from '../core/publication-messages.js';
 import { getRanking, getGroupSettings } from '../db/queries.js';
+import { recordBotError } from '../db/diagnostics.js';
 import {
   claimPublication,
   claimRetryablePublications,
@@ -40,6 +41,7 @@ async function deliverClaim(socket, groupJid, publication) {
       console.error('No se pudo marcar como fallida la publicación:', databaseError);
     }
     console.error('Falló la publicación automática:', error);
+    await recordBotError(groupJid, 'ranking_publication', error, { publicationId: publication.id });
   }
 }
 
@@ -76,6 +78,7 @@ async function tick() {
     }
   } catch (error) {
     console.error('Error en el programador de rankings:', error);
+    await recordBotError(config.groupJid, 'publication_scheduler', error);
   } finally {
     running = false;
   }
