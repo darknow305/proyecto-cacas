@@ -129,6 +129,7 @@ test('integra consultas, analítica, silencios, feedback y publicaciones en Post
     assert.ok(retryPublication.id);
     await markPublicationFailed(retryPublication.id, new Error('fallo simulado'));
     for (let attempt = 2; attempt <= 5; attempt += 1) {
+      assert.deepEqual(await claimRetryablePublications(groupJid, 5), []);
       await query(
         'UPDATE ranking_publications SET locked_at = NOW() - INTERVAL \'31 seconds\' WHERE id = $1',
         [retryPublication.id]
