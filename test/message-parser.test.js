@@ -37,3 +37,47 @@ test('ignora mensajes sin identificador o timestamp', () => {
   assert.equal(parseCountableMessage({ ...base, key: { ...base.key, id: null }, message: { conversation: '💩' } }), null);
   assert.equal(parseCountableMessage({ ...base, messageTimestamp: 0, message: { conversation: '💩' } }), null);
 });
+
+test('cuenta respuestas y mensajes de texto extendido', () => {
+  const result = parseCountableMessage({
+    ...base,
+    message: {
+      extendedTextMessage: {
+        text: 'respuesta 💩',
+        contextInfo: { stanzaId: 'quoted-message', participant: 'otro@s.whatsapp.net' }
+      }
+    }
+  });
+  assert.equal(result.kind, 'text');
+  assert.equal(result.text, 'respuesta 💩');
+});
+
+test('desenvuelve mensajes efímeros y de visualización única', () => {
+  const ephemeral = parseCountableMessage({
+    ...base,
+    message: { ephemeralMessage: { message: { conversation: 'efímero 💩' } } }
+  });
+  const viewOnce = parseCountableMessage({
+    ...base,
+    message: { viewOnceMessageV2: { message: { imageMessage: { caption: 'foto 💩' } } } }
+  });
+  assert.equal(ephemeral.kind, 'text');
+  assert.equal(viewOnce.kind, 'image_caption');
+});
+
+test('rechaza mensajes de otros tipos de chat y mensajes reenviados por puntuación', () => {
+  assert.equal(parseCountableMessage({
+    ...base,
+    key: { ...base.key, remoteJid: 'ana@s.whatsapp.net' },
+    message: { conversation: '💩' }
+  }), null);
+  assert.equal(parseCountableMessage({
+    ...base,
+    message: {
+      extendedTextMessage: {
+        text: '💩',
+        contextInfo: { forwardingScore: 1 }
+      }
+    }
+  }), null);
+});
