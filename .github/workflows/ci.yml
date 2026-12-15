@@ -12,6 +12,7 @@ jobs:
     env:
       DATABASE_URL: postgresql://bot:bot@localhost:5432/bot_test
       DATABASE_SSL: "false"
+      WHATSAPP_ADMIN_JID: admin@s.whatsapp.net
     services:
       postgres:
         image: postgres:16
