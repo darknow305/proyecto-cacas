@@ -6,6 +6,7 @@ import qrcode from 'qrcode-terminal';
 import pino from 'pino';
 import { config } from '../config.js';
 import { parseCountableMessage } from '../core/message-parser.js';
+import { handleGroupCommand } from '../commands/handler.js';
 import { recordCountableMessage } from '../db/messages.js';
 import { markParticipantLeft, registerJoinedParticipant, syncGroupMembers } from '../db/participants.js';
 
@@ -98,6 +99,7 @@ export async function startWhatsApp() {
 
     for (const rawMessage of messages) {
       try {
+        if (await handleGroupCommand(socket, rawMessage)) continue;
         const botJid = normalizeJid(socket.user?.id);
         const parsed = parseCountableMessage(rawMessage, { botJid, ignoredBotJids: config.ignoredBotJids });
         if (!parsed) continue;
