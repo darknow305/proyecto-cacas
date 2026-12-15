@@ -243,7 +243,7 @@ export async function handleGroupCommand(socket, rawMessage) {
         else {
           const lines = errors.map((item) =>
             '• ' + formatUruguayTimestamp(item.createdAt) + ' — ' + item.operation +
-            ': ' + item.message.replace(/\\s+/g, ' ').slice(0, 500)
+            ': ' + item.message.replace(/\s+/g, ' ').slice(0, 500)
           );
           responseMessages = chunkTextLines(lines, 3000).map((chunk, index) => ({
             text: '🛠️ *Últimos errores técnicos*' +
