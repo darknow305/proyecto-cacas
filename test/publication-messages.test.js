@@ -9,7 +9,7 @@ test('genera ranking y felicitación diferente por tipo', () => {
   ];
   const payload = buildPublicationPayload('daily', '2026-12-15', '2026-12-15', ranking);
   assert.match(payload.messages[0].text, /Diario/);
-  assert.match(payload.messages[1].text, /Ana/);
+  assert.match(payload.messages[1].text, /@123/);
   assert.deepEqual(payload.messages[1].mentions, ['123@s.whatsapp.net']);
   assert.doesNotMatch(payload.messages[1].text, /456/);
 });
