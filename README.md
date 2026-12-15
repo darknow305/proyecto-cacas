@@ -33,7 +33,7 @@ En desarrollo. La base del proyecto incluye:
 - `!silencio` pausa bienvenidas, avisos de regreso y felicitaciones (incluido Año Nuevo), sin pausar conteo ni rankings.
 - `!silencioranking` pausa las publicaciones automáticas diarias, globales, semanales, mensuales y anuales; las consultas manuales siguen disponibles.
 
-Todavía falta completar y probar el despliegue en Render y una sesión real de WhatsApp. La entrega de WhatsApp no puede ser exactamente una vez ante una caída entre el envío y la confirmación en PostgreSQL; el progreso guardado minimiza duplicados, pero no elimina esa ventana. No usar en producción hasta completar esas partes y probar la sesión real.
+El repositorio incluye ahora un Blueprint `render.yaml` para crear un worker de fondo en Render, PostgreSQL 16 y un disco persistente para la sesión de WhatsApp. El despliegue y la vinculación real todavía deben completarse desde la cuenta de Render y probarse de extremo a extremo. La entrega de WhatsApp no puede ser exactamente una vez ante una caída entre el envío y la confirmación en PostgreSQL; el progreso guardado minimiza duplicados, pero no elimina esa ventana. No considerar producción validada hasta completar la sesión real y las pruebas en el grupo.
 
 ## Requisitos
 
@@ -63,6 +63,27 @@ El QR aparecerá en la consola. Escanearlo desde WhatsApp > Dispositivos vincula
 - `WHATSAPP_ADMIN_JID`: JID del administrador principal; obligatorio para habilitar `!silencio` y `!silencioranking`. Si no está configurado, ambos comandos quedan bloqueados.
 - `WHATSAPP_IGNORED_BOT_JIDS`: JIDs conocidos de otros bots, separados por comas.
 - `TZ`: debe ser `America/Montevideo`.
+
+## Despliegue en Render
+
+El archivo `render.yaml` define:
+- Un **Background Worker** Node.js en la región Virginia, con una sola instancia.
+- PostgreSQL 16 en la red privada de Render; la lista de IP permitidas queda vacía para impedir conexiones externas.
+- Un disco persistente de 1 GB montado en `/var/data/whatsapp-auth`, que conserva las credenciales multiarchivo de Baileys entre reinicios y despliegues.
+- `DATABASE_URL` enlazada automáticamente a la base de datos, `DATABASE_SSL=false` para la conexión interna y zona horaria `America/Montevideo`.
+- Despliegues automáticos condicionados a que pasen las comprobaciones de CI.
+
+### Crear los recursos
+
+1. En Render, elegir **New → Blueprint** y conectar el repositorio `darknow305/proyecto-cacas`, rama `main`.
+2. Render leerá `render.yaml` y mostrará los recursos y sus planes. El worker y el disco persistente requieren un plan pago; PostgreSQL también está configurado con un plan pago para evitar una base gratuita temporal.
+3. Durante la creación, completar `WHATSAPP_GROUP_JID` y `WHATSAPP_ADMIN_JID` cuando Render solicite esos valores. No publicarlos en GitHub ni compartirlos en registros públicos.
+4. Revisar los recursos y el costo que Render muestre en pantalla antes de confirmar. La región elegida para ambos recursos es Virginia.
+5. Confirmar la creación. Render instalará dependencias y ejecutará `npm start`; el script `prestart` aplicará la migración idempotente antes de iniciar el bot.
+6. Abrir los logs del worker y escanear el QR desde **WhatsApp → Dispositivos vinculados**. La carpeta `/var/data/whatsapp-auth` debe seguir montada en el disco persistente.
+7. Verificar conexión a PostgreSQL, sincronización del grupo, conteo de un mensaje de prueba con 💩, deduplicación, comandos y publicación programada antes de considerar terminado el despliegue.
+
+**Importante:** no crear una segunda instancia del worker ni quitar el disco. La sesión de WhatsApp debe tener un único proceso escritor. Si se pierde la sesión o WhatsApp cierra el vínculo, será necesario volver a vincular mediante QR. El primer emparejamiento no importa mensajes históricos anteriores.
 
 ## Consideraciones de WhatsApp
 
