@@ -11,6 +11,7 @@ test('integra consultas, analítica, silencios, feedback y publicaciones en Post
   const { recordBotError, getRecentBotErrors, clearBotErrors, getLastPublication, enqueueAdminNotification, getPendingAdminNotifications, markAdminNotificationSent } = await import('../src/db/diagnostics.js');
   const { claimPublication, advancePublication, markPublicationSent } = await import('../src/db/publications.js');
   const { getExportMessages, getExportPublications } = await import('../src/db/export.js');
+  const { getLastWhatsAppConnection, markWhatsAppConnected } = await import('../src/db/recovery.js');
   const { notifyAdmin } = await import('../src/whatsapp/admin-notifier.js');
   const groupJid = 'ci-integration@g.us';
   const ana = 'ana@s.whatsapp.net';
@@ -84,6 +85,11 @@ test('integra consultas, analítica, silencios, feedback y publicaciones en Post
     assert.equal(await toggleGroupSetting(groupJid, 'rankings', 'admin@s.whatsapp.net'), true);
     assert.equal((await getGroupSettings(groupJid)).silenceRankings, true);
     assert.equal(await toggleGroupSetting(groupJid, 'rankings', 'admin@s.whatsapp.net'), false);
+
+    assert.equal(await getLastWhatsAppConnection(groupJid), null);
+    const checkpoint = new Date('2026-11-26T12:00:00Z');
+    await markWhatsAppConnected(groupJid, checkpoint);
+    assert.equal(new Date(await getLastWhatsAppConnection(groupJid)).toISOString(), checkpoint.toISOString());
 
     const overview = await getGroupOverview(groupJid);
     assert.equal(overview.group_subject, 'Grupo de integración');
