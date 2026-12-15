@@ -1,0 +1,82 @@
+-- Esquema inicial. Todos los tiempos se guardan como timestamptz (UTC).
+-- El día/período local se calcula usando America/Montevideo.
+
+CREATE TABLE IF NOT EXISTS groups (
+  jid TEXT PRIMARY KEY,
+  subject TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  last_seen_at TIMESTAMPTZ
+);
+
+CREATE TABLE IF NOT EXISTS participants (
+  id BIGSERIAL PRIMARY KEY,
+  group_jid TEXT NOT NULL REFERENCES groups(jid) ON DELETE CASCADE,
+  participant_jid TEXT NOT NULL,
+  phone_number TEXT,
+  display_name TEXT NOT NULL,
+  first_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  last_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  left_at TIMESTAMPTZ,
+  UNIQUE (group_jid, participant_jid)
+);
+
+CREATE INDEX IF NOT EXISTS participants_group_name_idx
+  ON participants (group_jid, display_name);
+
+CREATE TABLE IF NOT EXISTS counted_messages (
+  id BIGSERIAL PRIMARY KEY,
+  group_jid TEXT NOT NULL REFERENCES groups(jid) ON DELETE CASCADE,
+  participant_jid TEXT NOT NULL,
+  whatsapp_message_id TEXT NOT NULL,
+  sent_at TIMESTAMPTZ NOT NULL,
+  local_date DATE NOT NULL,
+  message_kind TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (group_jid, whatsapp_message_id),
+  FOREIGN KEY (group_jid, participant_jid)
+    REFERENCES participants(group_jid, participant_jid)
+    ON DELETE RESTRICT
+);
+
+CREATE INDEX IF NOT EXISTS counted_messages_group_date_idx
+  ON counted_messages (group_jid, local_date, sent_at);
+CREATE INDEX IF NOT EXISTS counted_messages_participant_idx
+  ON counted_messages (group_jid, participant_jid, sent_at);
+
+CREATE TABLE IF NOT EXISTS group_settings (
+  group_jid TEXT PRIMARY KEY REFERENCES groups(jid) ON DELETE CASCADE,
+  silence_automatic BOOLEAN NOT NULL DEFAULT FALSE,
+  silence_rankings BOOLEAN NOT NULL DEFAULT FALSE,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS ranking_publications (
+  id BIGSERIAL PRIMARY KEY,
+  group_jid TEXT NOT NULL REFERENCES groups(jid) ON DELETE CASCADE,
+  ranking_type TEXT NOT NULL CHECK (ranking_type IN ('daily','global','weekly','monthly','yearly')),
+  period_key TEXT NOT NULL,
+  published_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  payload JSONB NOT NULL,
+  UNIQUE (group_jid, ranking_type, period_key)
+);
+
+CREATE TABLE IF NOT EXISTS admin_events (
+  id BIGSERIAL PRIMARY KEY,
+  group_jid TEXT REFERENCES groups(jid) ON DELETE SET NULL,
+  actor_jid TEXT,
+  event_type TEXT NOT NULL,
+  details JSONB NOT NULL DEFAULT '{}'::jsonb,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS bot_errors (
+  id BIGSERIAL PRIMARY KEY,
+  group_jid TEXT,
+  operation TEXT NOT NULL,
+  message TEXT NOT NULL,
+  details JSONB NOT NULL DEFAULT '{}'::jsonb,
+  resolved_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS bot_errors_created_idx ON bot_errors (created_at DESC);
