@@ -7,10 +7,12 @@ import pino from 'pino';
 import { config } from '../config.js';
 import { parseCountableMessage } from '../core/message-parser.js';
 import { handleGroupCommand } from '../commands/handler.js';
+import { startPublicationScheduler } from './publication-scheduler.js';
 import { recordCountableMessage } from '../db/messages.js';
 import { markParticipantLeft, registerJoinedParticipant, syncGroupMembers } from '../db/participants.js';
 
 const logger = pino({ level: config.logLevel });
+let publicationScheduler = null;
 
 function normalizeJid(jid) {
   if (!jid) return null;
@@ -34,6 +36,10 @@ export async function startWhatsApp() {
     generateHighQualityLinkPreview: false
   });
 
+  if (config.groupJid && !publicationScheduler) {
+    publicationScheduler = startPublicationScheduler(config.groupJid);
+  }
+
   socket.ev.on('creds.update', saveCreds);
 
   socket.ev.on('connection.update', ({ connection, lastDisconnect, qr }) => {
@@ -43,6 +49,7 @@ export async function startWhatsApp() {
     }
 
     if (connection === 'open') {
+      publicationScheduler?.setSocket(socket);
       logger.info({ account: normalizeJid(socket.user?.id) }, 'WhatsApp conectado.');
       if (config.groupJid) {
         socket.groupMetadata(config.groupJid).then(async (metadata) => {
@@ -56,6 +63,7 @@ export async function startWhatsApp() {
     }
 
     if (connection === 'close') {
+      publicationScheduler?.setSocket(null);
       const statusCode = lastDisconnect?.error?.output?.statusCode;
       const shouldReconnect = statusCode !== DisconnectReason.loggedOut;
       logger.warn({ statusCode, shouldReconnect }, 'Conexión de WhatsApp cerrada.');
