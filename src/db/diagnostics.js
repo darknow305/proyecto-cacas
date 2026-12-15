@@ -51,3 +51,11 @@ export async function getLastPublication(groupJid) {
   );
   return result.rows[0] ?? null;
 }
+
+export async function recordAdminEvent(groupJid, actorJid, eventType, details = {}) {
+  await query(
+    `INSERT INTO admin_events (group_jid, actor_jid, event_type, details)
+     VALUES ($1, $2, $3, $4::jsonb)`,
+    [groupJid, actorJid, eventType, JSON.stringify(details)]
+  );
+}
