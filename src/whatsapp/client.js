@@ -177,40 +177,53 @@ export async function startWhatsApp() {
   socket.ev.on('messaging-history.set', async ({ messages = [] } = {}) => {
     if (!config.groupJid || !recoverySince) return;
 
-    const recovered = parseRecoverableMessages(messages, {
-      groupJid: config.groupJid,
-      since: recoverySince,
-      now: new Date(),
-      botJid: normalizeJid(socket.user?.id),
-      ignoredBotJids: config.ignoredBotJids
-    });
-    let counted = 0;
-    let duplicates = 0;
+    try {
+      const recovered = parseRecoverableMessages(messages, {
+        groupJid: config.groupJid,
+        since: recoverySince,
+        now: new Date(),
+        botJid: normalizeJid(socket.user?.id),
+        ignoredBotJids: config.ignoredBotJids
+      });
+      let counted = 0;
+      let duplicates = 0;
 
-    for (const { rawMessage, parsed } of recovered) {
+      for (const { rawMessage, parsed } of recovered) {
+        try {
+          const participantJid = normalizeJid(parsed.participantJid);
+          const result = await recordCountableMessage(parsed, {
+            displayName: rawMessage.pushName?.trim() || participantJid,
+            phoneNumber: phoneFromJid(participantJid)
+          });
+          if (result.counted) counted += 1;
+          else duplicates += 1;
+        } catch (error) {
+          logger.error({ err: error, messageId: parsed.messageId }, 'No se pudo guardar un mensaje recuperado.');
+          try {
+            await recordBotError(config.groupJid, 'message_recovery', error, { messageId: parsed.messageId });
+            await notifyAdmin(socket, config.groupJid, 'message_recovery_error', '⚠️ No se pudo guardar un mensaje recuperado: ' + String(error?.message ?? error).slice(0, 1000));
+          } catch (notificationError) {
+            logger.error({ err: notificationError }, 'Tampoco se pudo registrar o notificar el error de recuperación.');
+          }
+        }
+      }
+
+      logger.info({
+        groupJid: config.groupJid,
+        recoverySince: new Date(recoverySince).toISOString(),
+        historyMessages: messages.length,
+        eligibleMessages: recovered.length,
+        counted,
+        duplicates
+      }, 'Lote de historial procesado para recuperación acotada.');
+    } catch (error) {
+      logger.error({ err: error }, 'Falló el procesamiento de un lote de historial recuperado.');
       try {
-        const participantJid = normalizeJid(parsed.participantJid);
-        const result = await recordCountableMessage(parsed, {
-          displayName: rawMessage.pushName?.trim() || participantJid,
-          phoneNumber: phoneFromJid(participantJid)
-        });
-        if (result.counted) counted += 1;
-        else duplicates += 1;
-      } catch (error) {
-        logger.error({ err: error, messageId: parsed.messageId }, 'No se pudo guardar un mensaje recuperado.');
-        await recordBotError(config.groupJid, 'message_recovery', error, { messageId: parsed.messageId });
-        await notifyAdmin(socket, config.groupJid, 'message_recovery_error', '⚠️ No se pudo guardar un mensaje recuperado: ' + String(error?.message ?? error).slice(0, 1000));
+        await recordBotError(config.groupJid, 'message_recovery_batch', error);
+      } catch (loggingError) {
+        logger.error({ err: loggingError }, 'No se pudo guardar el error del lote de recuperación.');
       }
     }
-
-    logger.info({
-      groupJid: config.groupJid,
-      recoverySince: new Date(recoverySince).toISOString(),
-      historyMessages: messages.length,
-      eligibleMessages: recovered.length,
-      counted,
-      duplicates
-    }, 'Lote de historial procesado para recuperación acotada.');
   });
 
   socket.ev.on('messages.upsert', async ({ messages, type }) => {
