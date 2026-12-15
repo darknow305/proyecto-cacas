@@ -42,3 +42,11 @@ test('muestra ganadores históricos y conserva los empates', () => {
   assert.match(messages[0].text, /Ana, Luis/);
   assert.match(messages[0].text, /4 puntos/);
 });
+
+test('fragmenta líneas individuales largas y normaliza límites inválidos', () => {
+  const longLine = 'x'.repeat(25);
+  const chunks = chunkTextLines([longLine], 10);
+  assert.deepEqual(chunks.map((chunk) => chunk.length), [10, 10, 5]);
+  assert.equal(chunks.join(''), longLine);
+  assert.deepEqual(chunkTextLines(['seguro'], 0), ['seguro']);
+});
