@@ -9,7 +9,7 @@ test('integra consultas, analítica, silencios, feedback y publicaciones en Post
   const { getMessageHistory, getDailyRecord, getLongestStreak, getGroupStatistics, getWinnerHistory } = await import('../src/db/analytics.js');
   const { createFeedback, markFeedbackNotified } = await import('../src/db/feedback.js');
   const { recordBotError, getRecentBotErrors, clearBotErrors, getLastPublication, enqueueAdminNotification, getPendingAdminNotifications, markAdminNotificationSent } = await import('../src/db/diagnostics.js');
-  const { claimPublication, advancePublication, markPublicationSent } = await import('../src/db/publications.js');
+  const { claimPublication, claimRetryablePublications, advancePublication, markPublicationSent, markPublicationFailed } = await import('../src/db/publications.js');
   const { getExportMessages, getExportPublications } = await import('../src/db/export.js');
   const { getLastWhatsAppConnection, markWhatsAppConnected } = await import('../src/db/recovery.js');
   const { notifyAdmin } = await import('../src/whatsapp/admin-notifier.js');
@@ -121,6 +121,32 @@ test('integra consultas, analítica, silencios, feedback y publicaciones en Post
     await advancePublication(publication.id, 1);
     await markPublicationSent(publication.id);
     assert.equal((await getLastPublication(groupJid)).status, 'sent');
+
+    // Las publicaciones fallidas esperan antes de reintentarse y se detienen tras cinco intentos.
+    const retryPublication = await claimPublication(groupJid, 'daily', '2026-11-24', {
+      messages: [{ text: 'ranking de reintento' }]
+    });
+    assert.ok(retryPublication.id);
+    await markPublicationFailed(retryPublication.id, new Error('fallo simulado'));
+    for (let attempt = 2; attempt <= 5; attempt += 1) {
+      await query(
+        'UPDATE ranking_publications SET locked_at = NOW() - INTERVAL \'31 seconds\' WHERE id = $1',
+        [retryPublication.id]
+      );
+      const retryable = await claimRetryablePublications(groupJid, 5);
+      assert.equal(retryable.length, 1);
+      assert.equal(retryable[0].id, retryPublication.id);
+      await markPublicationFailed(retryPublication.id, new Error('fallo simulado'));
+    }
+    const attempts = await query(
+      'SELECT attempts FROM ranking_publications WHERE id = $1',
+      [retryPublication.id]
+    );
+    assert.equal(attempts.rows[0].attempts, 5);
+    assert.deepEqual(await claimRetryablePublications(groupJid, 5), []);
+    assert.equal(await claimPublication(groupJid, 'daily', '2026-11-24', {
+      messages: [{ text: 'ranking de reintento' }]
+    }), null);
 
     assert.equal((await getExportMessages(groupJid)).length, 12);
     assert.equal((await getExportPublications(groupJid)).length, 1);
