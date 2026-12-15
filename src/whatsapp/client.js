@@ -320,7 +320,7 @@ export async function stopWhatsApp() {
   activeSocket = null;
   if (socket) {
     try {
-      socket.end(new Error('Cierre controlado del servicio.'));
+      await socket.end(undefined);
     } catch (error) {
       logger.warn({ err: error }, 'No se pudo cerrar limpiamente el socket de WhatsApp.');
     }
