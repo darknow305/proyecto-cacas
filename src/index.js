@@ -1,7 +1,7 @@
 import pino from 'pino';
 import { config } from './config.js';
 import { checkDatabase, closeDatabase } from './db/index.js';
-import { startWhatsApp } from './whatsapp/client.js';
+import { startWhatsApp, stopWhatsApp } from './whatsapp/client.js';
 
 const logger = pino({ level: config.logLevel });
 let shuttingDown = false;
@@ -18,11 +18,13 @@ async function shutdown(signal) {
   shuttingDown = true;
   logger.info({ signal }, 'Cerrando servicio...');
   try {
+    await stopWhatsApp();
     await closeDatabase();
-    process.exit(0);
+    logger.info('Socket, programadores y PostgreSQL cerrados correctamente.');
+    process.exitCode = 0;
   } catch (error) {
     logger.error({ err: error }, 'Error al cerrar PostgreSQL.');
-    process.exit(1);
+    process.exitCode = 1;
   }
 }
 
