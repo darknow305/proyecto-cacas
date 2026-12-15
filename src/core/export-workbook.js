@@ -7,8 +7,8 @@ function addSheet(workbook, name, columns, rows) {
   sheet.addRows(rows);
   sheet.views = [{ state: 'frozen', ySplit: 1 }];
   sheet.autoFilter = {
-    from: { row: 1, column: 1 },
-    to: { row: 1, column: columns.length }
+    from: 'A1',
+    to: String.fromCharCode(64 + columns.length) + '1'
   };
   const header = sheet.getRow(1);
   header.font = { bold: true, color: { argb: 'FFFFFFFF' } };
