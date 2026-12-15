@@ -1,0 +1,53 @@
+import { query, withTransaction } from './index.js';
+
+export async function recordBotError(groupJid, operation, error, details = {}) {
+  try {
+    await query(
+      `INSERT INTO bot_errors (group_jid, operation, message, details)
+       VALUES ($1, $2, $3, $4::jsonb)`,
+      [groupJid ?? null, operation, String(error?.message ?? error).slice(0, 4000), JSON.stringify(details)]
+    );
+  } catch (storageError) {
+    console.error('No se pudo guardar el error en PostgreSQL:', storageError);
+  }
+}
+
+export async function getRecentBotErrors(groupJid, limit = 20) {
+  const result = await query(
+    `SELECT operation, message, created_at AS "createdAt", resolved_at AS "resolvedAt"
+     FROM bot_errors
+     WHERE group_jid = $1
+     ORDER BY created_at DESC, id DESC
+     LIMIT $2`,
+    [groupJid, Math.min(Math.max(Number(limit) || 20, 1), 50)]
+  );
+  return result.rows;
+}
+
+export async function clearBotErrors(groupJid, actorJid) {
+  return withTransaction(async (client) => {
+    const deleted = await client.query(
+      'DELETE FROM bot_errors WHERE group_jid = $1 RETURNING id',
+      [groupJid]
+    );
+    await client.query(
+      `INSERT INTO admin_events (group_jid, actor_jid, event_type, details)
+       VALUES ($1, $2, 'clear_errors', $3::jsonb)`,
+      [groupJid, actorJid, JSON.stringify({ deletedCount: deleted.rowCount })]
+    );
+    return deleted.rowCount;
+  });
+}
+
+export async function getLastPublication(groupJid) {
+  const result = await query(
+    `SELECT ranking_type AS type, period_key AS "periodKey", status,
+       published_at AS "publishedAt", last_error AS "lastError"
+     FROM ranking_publications
+     WHERE group_jid = $1
+     ORDER BY id DESC
+     LIMIT 1`,
+    [groupJid]
+  );
+  return result.rows[0] ?? null;
+}
