@@ -2,38 +2,7 @@ import { query } from './index.js';
 import { buildRanking } from '../core/rankings.js';
 
 const TZ = 'America/Montevideo';
-
-function dateKey(value) {
-  if (typeof value === 'string') return value;
-  return new Date(value).toISOString().slice(0, 10);
-}
-
-function periodBounds(type, value = new Date()) {
-  if (type === 'global') return { start: null, end: value ? dateKey(value) : null };
-  if (type === 'daily') {
-    const day = dateKey(value);
-    return { start: day, end: day };
-  }
-  if (type === 'weekly') {
-    const day = new Date(`${dateKey(value)}T12:00:00Z`);
-    const weekday = day.getUTCDay();
-    day.setUTCDate(day.getUTCDate() - ((weekday + 6) % 7));
-    const start = day.toISOString().slice(0, 10);
-    day.setUTCDate(day.getUTCDate() + 6);
-    return { start, end: day.toISOString().slice(0, 10) };
-  }
-  if (type === 'monthly') {
-    const day = new Date(`${dateKey(value)}T12:00:00Z`);
-    const start = new Date(Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), 1));
-    const end = new Date(Date.UTC(day.getUTCFullYear(), day.getUTCMonth() + 1, 0));
-    return { start: start.toISOString().slice(0, 10), end: end.toISOString().slice(0, 10) };
-  }
-  if (type === 'yearly') {
-    const year = new Date(`${dateKey(value)}T12:00:00Z`).getUTCFullYear();
-    return { start: `${year}-01-01`, end: `${year}-12-31` };
-  }
-  throw new Error(`Tipo de ranking desconocido: ${type}`);
-}
+import { getPeriodBounds } from '../core/periods.js';
 
 export async function getRanking(groupJid, type, value = new Date()) {
   const participantsResult = await query(
@@ -42,7 +11,7 @@ export async function getRanking(groupJid, type, value = new Date()) {
      ORDER BY display_name COLLATE "C", participant_jid`,
     [groupJid]
   );
-  const bounds = periodBounds(type, value);
+  const bounds = getPeriodBounds(type, value);
   let messagesResult;
   if (type === 'global') {
     const end = bounds.end ?? '9999-12-31';
