@@ -3,6 +3,7 @@ import { getDuePublications } from '../core/publication-schedule.js';
 import { buildPublicationPayload } from '../core/publication-messages.js';
 import { getRanking, getGroupSettings } from '../db/queries.js';
 import { recordBotError } from '../db/diagnostics.js';
+import { notifyAdmin } from './admin-notifier.js';
 import {
   claimPublication,
   claimRetryablePublications,
@@ -42,6 +43,7 @@ async function deliverClaim(socket, groupJid, publication) {
     }
     console.error('Falló la publicación automática:', error);
     await recordBotError(groupJid, 'ranking_publication', error, { publicationId: publication.id });
+    await notifyAdmin(socket, groupJid, 'ranking_publication_error', '⚠️ Falló una publicación automática de rankings (ID ' + publication.id + '): ' + String(error?.message ?? error).slice(0, 1200));
   }
 }
 
@@ -79,6 +81,7 @@ async function tick() {
   } catch (error) {
     console.error('Error en el programador de rankings:', error);
     await recordBotError(config.groupJid, 'publication_scheduler', error);
+    await notifyAdmin(activeSocket, config.groupJid, 'publication_scheduler_error', '⚠️ Error en el programador de rankings: ' + String(error?.message ?? error).slice(0, 1200));
   } finally {
     running = false;
   }
