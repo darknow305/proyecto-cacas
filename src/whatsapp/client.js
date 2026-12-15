@@ -10,11 +10,14 @@ import { handleGroupCommand } from '../commands/handler.js';
 import { startPublicationScheduler } from './publication-scheduler.js';
 import { recordCountableMessage } from '../db/messages.js';
 import { getGroupSettings } from '../db/queries.js';
-import { recordBotError } from '../db/diagnostics.js';
+import { recordBotError, enqueueAdminNotification, getPendingAdminNotifications, markAdminNotificationSent, markAdminNotificationFailed } from '../db/diagnostics.js';
+import { formatUruguayTimestamp } from '../core/analytics-format.js';
 import { markParticipantLeft, registerJoinedParticipant, syncGroupMembers } from '../db/participants.js';
 
 const logger = pino({ level: config.logLevel });
 let publicationScheduler = null;
+let wasDisconnected = false;
+let pendingDisconnectSave = Promise.resolve();
 
 function normalizeJid(jid) {
   if (!jid) return null;
@@ -24,6 +27,22 @@ function normalizeJid(jid) {
 function phoneFromJid(jid) {
   if (!jid?.endsWith('@s.whatsapp.net')) return null;
   return jid.split('@')[0].split(':')[0];
+}
+
+
+async function flushAdminNotifications(socket) {
+  if (!config.adminJid) return;
+  const pending = await getPendingAdminNotifications(config.adminJid, 10);
+  for (const notification of pending) {
+    try {
+      await socket.sendMessage(config.adminJid, { text: notification.message });
+      await markAdminNotificationSent(notification.id);
+    } catch (error) {
+      await markAdminNotificationFailed(notification.id, error);
+      await recordBotError(config.groupJid, 'admin_notification', error, { notificationId: notification.id });
+      break;
+    }
+  }
 }
 
 export async function startWhatsApp() {
@@ -52,6 +71,23 @@ export async function startWhatsApp() {
 
     if (connection === 'open') {
       publicationScheduler?.setSocket(socket);
+      const isReconnect = wasDisconnected;
+      wasDisconnected = false;
+      void (async () => {
+        await pendingDisconnectSave;
+        if (isReconnect && config.adminJid) {
+          await enqueueAdminNotification(
+            config.adminJid,
+            config.groupJid,
+            'connection_restored',
+            '🟢 El bot volvió a conectarse a WhatsApp correctamente. ' + formatUruguayTimestamp(new Date())
+          );
+        }
+        await flushAdminNotifications(socket);
+      })().catch((error) => {
+        logger.error({ err: error }, 'No se pudieron entregar las notificaciones privadas al administrador.');
+        void recordBotError(config.groupJid, 'admin_notification_flush', error);
+      });
       logger.info({ account: normalizeJid(socket.user?.id) }, 'WhatsApp conectado.');
       if (config.groupJid) {
         socket.groupMetadata(config.groupJid).then(async (metadata) => {
@@ -66,6 +102,19 @@ export async function startWhatsApp() {
 
     if (connection === 'close') {
       publicationScheduler?.setSocket(null);
+      if (!wasDisconnected) {
+        wasDisconnected = true;
+        if (config.adminJid) {
+          const disconnectMessage = '🔴 El bot perdió la conexión con WhatsApp. ' +
+            formatUruguayTimestamp(new Date()) + '. Se intentará reconectar automáticamente.';
+          pendingDisconnectSave = enqueueAdminNotification(
+            config.adminJid, config.groupJid, 'connection_lost', disconnectMessage
+          ).catch((error) => {
+            logger.error({ err: error }, 'No se pudo guardar el aviso de desconexión.');
+            return recordBotError(config.groupJid, 'connection_notification_queue', error);
+          });
+        }
+      }
       const statusCode = lastDisconnect?.error?.output?.statusCode;
       const shouldReconnect = statusCode !== DisconnectReason.loggedOut;
       logger.warn({ statusCode, shouldReconnect }, 'Conexión de WhatsApp cerrada.');
