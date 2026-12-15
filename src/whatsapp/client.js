@@ -33,16 +33,22 @@ function phoneFromJid(jid) {
 
 async function flushAdminNotifications(socket) {
   if (!config.adminJid) return;
-  const pending = await getPendingAdminNotifications(config.adminJid, 10);
-  for (const notification of pending) {
-    try {
-      await socket.sendMessage(config.adminJid, { text: notification.message });
-      await markAdminNotificationSent(notification.id);
-    } catch (error) {
-      await markAdminNotificationFailed(notification.id, error);
-      await recordBotError(config.groupJid, 'admin_notification', error, { notificationId: notification.id });
-      break;
+  while (true) {
+    const pending = await getPendingAdminNotifications(config.adminJid, 10);
+    if (!pending.length) break;
+    let failed = false;
+    for (const notification of pending) {
+      try {
+        await socket.sendMessage(config.adminJid, { text: notification.message });
+        await markAdminNotificationSent(notification.id);
+      } catch (error) {
+        await markAdminNotificationFailed(notification.id, error);
+        await recordBotError(config.groupJid, 'admin_notification', error, { notificationId: notification.id });
+        failed = true;
+        break;
+      }
     }
+    if (failed) break;
   }
 }
 
