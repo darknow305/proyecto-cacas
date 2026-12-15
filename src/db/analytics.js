@@ -41,13 +41,14 @@ export async function getDailyRecord(groupJid, beforeDay = null) {
        JOIN participants p
          ON p.group_jid = m.group_jid AND p.participant_jid = m.participant_jid
        WHERE m.group_jid = $1
+         AND ($2::date IS NULL OR m.local_date < $2::date)
        GROUP BY m.participant_jid, p.display_name, m.local_date
      ), best AS (SELECT MAX(points) AS points FROM daily)
      SELECT daily.name, daily.local_date, daily.points
      FROM daily, best
      WHERE daily.points = best.points
      ORDER BY daily.local_date ASC, daily.name COLLATE "C"`,
-    [groupJid]
+    [groupJid, beforeDay]
   );
   return result.rows;
 }
@@ -175,6 +176,18 @@ export async function getWinnerHistory(groupJid, todayKey) {
       yearly: day.slice(0, 4)
     };
     for (const [type, key] of Object.entries(keys)) {
+      let periodEnd = key;
+      if (type === 'weekly') {
+        const end = new Date(key + 'T12:00:00Z');
+        end.setUTCDate(end.getUTCDate() + 6);
+        periodEnd = dateKey(end);
+      } else if (type === 'monthly') {
+        const [year, month] = key.split('-').map(Number);
+        periodEnd = dateKey(new Date(Date.UTC(year, month, 0, 12)));
+      } else if (type === 'yearly') {
+        periodEnd = key + '-12-31';
+      }
+      if (periodEnd >= todayKey) continue;
       const period = types[type].get(key) ?? new Map();
       const participant = period.get(row.jid) ?? {
         name: row.name, points: 0, reachedAt: row.reachedAt
