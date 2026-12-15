@@ -13,7 +13,7 @@ async function main() {
   logger.info('Servicio iniciado. Esperando eventos de WhatsApp.');
 }
 
-async function shutdown(signal) {
+async function shutdown(signal, exitCode = 0) {
   if (shuttingDown) return;
   shuttingDown = true;
   logger.info({ signal }, 'Cerrando servicio...');
@@ -21,7 +21,7 @@ async function shutdown(signal) {
     await stopWhatsApp();
     await closeDatabase();
     logger.info('Socket, programadores y PostgreSQL cerrados correctamente.');
-    process.exitCode = 0;
+    process.exitCode = exitCode;
   } catch (error) {
     logger.error({ err: error }, 'Error al cerrar PostgreSQL.');
     process.exitCode = 1;
@@ -31,7 +31,7 @@ async function shutdown(signal) {
 process.once('SIGINT', () => shutdown('SIGINT'));
 process.once('SIGTERM', () => shutdown('SIGTERM'));
 
-main().catch((error) => {
+main().catch(async (error) => {
   logger.fatal({ err: error }, 'No se pudo iniciar el servicio.');
-  process.exit(1);
+  await shutdown('STARTUP_ERROR', 1);
 });
