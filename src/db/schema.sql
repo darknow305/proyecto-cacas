@@ -80,3 +80,16 @@ CREATE TABLE IF NOT EXISTS bot_errors (
 );
 
 CREATE INDEX IF NOT EXISTS bot_errors_created_idx ON bot_errors (created_at DESC);
+
+-- Extensión idempotente para publicaciones: permite reintentar fallos
+-- sin duplicar los mensajes ya enviados.
+ALTER TABLE ranking_publications
+  ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'sent'
+    CHECK (status IN ('sending', 'sent', 'failed')),
+  ADD COLUMN IF NOT EXISTS attempts INTEGER NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS locked_at TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS message_index INTEGER NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS last_error TEXT;
+
+CREATE INDEX IF NOT EXISTS ranking_publications_retry_idx
+  ON ranking_publications (group_jid, status, locked_at);
