@@ -28,9 +28,13 @@ export function buildRanking(participants, messages) {
     const row = totals.get(message.participantJid);
     if (!row) continue;
     row.points += 1;
-    // Cada mensaje incrementa el total: reachedAt queda en el instante
-    // en que esta persona alcanzó su puntuación final del período.
-    row.reachedAt = message.sentAt;
+
+    // Los eventos pueden llegar desordenados tras una reconexión. El instante
+    // de haber alcanzado el total final es el timestamp máximo del período.
+    const sentAt = new Date(message.sentAt);
+    if (row.reachedAt === null || sentAt > new Date(row.reachedAt)) {
+      row.reachedAt = message.sentAt;
+    }
   }
 
   return sortRanking([...totals.values()]);
