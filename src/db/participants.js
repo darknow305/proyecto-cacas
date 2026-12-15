@@ -11,7 +11,7 @@ export async function syncGroupMembers(groupJid, subject, members) {
     );
 
     const normalizedMembers = members
-      .map((member) => ({ ...member, id: member.id?.replace(/:\\d+@/, '@') }))
+      .map((member) => ({ ...member, id: member.id?.replace(/:[0-9]+@/, '@') }))
       .filter((member) => member.id);
 
     if (normalizedMembers.length) {
