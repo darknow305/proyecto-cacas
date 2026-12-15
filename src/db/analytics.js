@@ -60,7 +60,7 @@ export async function getLongestStreak(groupJid) {
        ON p.group_jid = m.group_jid AND p.participant_jid = m.participant_jid
      WHERE m.group_jid = $1
      GROUP BY m.participant_jid, p.display_name, m.local_date
-     ORDER BY participant_jid, local_date`,
+     ORDER BY m.participant_jid, m.local_date`,
     [groupJid]
   );
 
