@@ -1,6 +1,7 @@
 import { config } from '../config.js';
 import { getRanking, getParticipantSummary, getGroupOverview, getParticipants, getGroupSettings, toggleGroupSetting } from '../db/queries.js';
 import { isMainAdmin } from './admin-auth.js';
+import { parseDateDMY, parseMonthMY } from './date-parser.js';
 import { getPodium } from '../core/rankings.js';
 import { getMessageHistory, getDailyRecord, getLongestStreak, getGroupStatistics, getWinnerHistory } from '../db/analytics.js';
 import { buildHistoryMessages, buildWinnerHistoryMessages, chunkTextLines, formatUruguayTimestamp } from '../core/analytics-format.js';
@@ -23,24 +24,6 @@ function extractText(message) {
     ?? content.imageMessage?.caption
     ?? content.videoMessage?.caption
     ?? null;
-}
-
-function parseDateDMY(input) {
-  const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(input);
-  if (!match) return null;
-  const [, dd, mm, yyyy] = match;
-  const date = new Date(Date.UTC(Number(yyyy), Number(mm) - 1, Number(dd), 12));
-  if (date.getUTCDate() !== Number(dd) || date.getUTCMonth() !== Number(mm) - 1 || date.getUTCFullYear() !== Number(yyyy)) return null;
-  return date;
-}
-
-function parseMonthMY(input) {
-  const match = /^(\d{2})\/(\d{4})$/.exec(input);
-  if (!match) return null;
-  const month = Number(match[1]);
-  const year = Number(match[2]);
-  if (month < 1 || month > 12 || year < 2000 || year > 9999) return null;
-  return new Date(Date.UTC(year, month - 1, 1, 12));
 }
 
 function todayMontevideo() {
