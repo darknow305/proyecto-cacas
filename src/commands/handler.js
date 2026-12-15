@@ -187,7 +187,7 @@ export async function handleGroupCommand(socket, rawMessage) {
         ? buildHistoryMessages(history)
         : [{ text: '📜 Todavía no tenés mensajes contabilizados en el historial.' }];
     } else if (name === '!record' && args.length === 0) {
-      const records = await getDailyRecord(groupJid);
+      const records = await getDailyRecord(groupJid, today.toISOString().slice(0, 10));
       if (!records.length) response = '🏅 Todavía no hay puntos registrados para establecer un récord diario.';
       else {
         const best = records[0].points;
@@ -212,7 +212,7 @@ export async function handleGroupCommand(socket, rawMessage) {
           '\n' + lines.join('\n');
       }
     } else if (name === '!ganadores' && args.length === 0) {
-      responseMessages = buildWinnerHistoryMessages(await getWinnerHistory(groupJid));
+      responseMessages = buildWinnerHistoryMessages(await getWinnerHistory(groupJid, today.toISOString().slice(0, 10)));
     } else if (name === '!estadisticas' && args.length === 1 && args[0].toLowerCase() === 'grupo') {
       const todayKey = today.toISOString().slice(0, 10);
       const stats = await getGroupStatistics(groupJid, todayKey);
