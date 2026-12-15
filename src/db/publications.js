@@ -10,8 +10,12 @@ export async function claimPublication(groupJid, type, periodKey, payload) {
            attempts = ranking_publications.attempts + 1,
            locked_at = NOW(),
            last_error = NULL
-     WHERE ranking_publications.status = 'failed'
+     WHERE (ranking_publications.status = 'failed'
+              AND ranking_publications.attempts < 5
+              AND (ranking_publications.locked_at IS NULL
+                   OR ranking_publications.locked_at < NOW() - INTERVAL '30 seconds'))
         OR (ranking_publications.status = 'sending'
+            AND ranking_publications.attempts < 5
             AND ranking_publications.locked_at < NOW() - INTERVAL '2 minutes')
      RETURNING id, payload, message_index AS "messageIndex"`,
     [groupJid, type, periodKey, JSON.stringify(payload)]
@@ -25,8 +29,12 @@ export async function claimRetryablePublications(groupJid, limit = 5) {
        SELECT id
        FROM ranking_publications
        WHERE group_jid = $1
-         AND (status = 'failed'
-           OR (status = 'sending' AND locked_at < NOW() - INTERVAL '2 minutes'))
+         AND ((status = 'failed'
+               AND attempts < 5
+               AND (locked_at IS NULL OR locked_at < NOW() - INTERVAL '30 seconds'))
+           OR (status = 'sending'
+               AND attempts < 5
+               AND locked_at < NOW() - INTERVAL '2 minutes'))
        ORDER BY id
        LIMIT $2
        FOR UPDATE SKIP LOCKED
@@ -68,7 +76,7 @@ export async function markPublicationSent(id) {
 export async function markPublicationFailed(id, error) {
   await query(
     `UPDATE ranking_publications
-     SET status = 'failed', locked_at = NULL, last_error = $2
+     SET status = 'failed', locked_at = NOW(), last_error = $2
      WHERE id = $1 AND status = 'sending'`,
     [id, String(error?.message ?? error).slice(0, 4000)]
   );
