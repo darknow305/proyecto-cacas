@@ -21,9 +21,15 @@ async function deliverClaim(socket, groupJid, publication) {
     if (!Array.isArray(messages)) throw new Error('La publicación guardada no contiene una lista válida de mensajes.');
     let index = Number(publication.messageIndex ?? 0);
     while (index < messages.length) {
-      const message = messages[index];
-      await socket.sendMessage(groupJid, message);
+      const storedMessage = messages[index];
+      const settings = await getGroupSettings(groupJid);
       index += 1;
+      if (storedMessage?.category === 'congratulation' && settings.silenceAutomatic) {
+        await advancePublication(publication.id, index);
+        continue;
+      }
+      const { category: _category, ...message } = storedMessage;
+      await socket.sendMessage(groupJid, message);
       await advancePublication(publication.id, index);
     }
     await markPublicationSent(publication.id);
