@@ -208,8 +208,10 @@ export async function handleGroupCommand(socket, rawMessage) {
           ' (' + formatDate(new Date(winner.start + 'T12:00:00Z')) + ' al ' +
           formatDate(new Date(winner.end + 'T12:00:00Z')) + ')'
         );
-        response = '🔥 *Récord de racha: ' + streak.days + (streak.days === 1 ? ' día*' : ' días*') +
-          '\n' + lines.join('\n');
+        responseMessages = chunkTextLines(lines, 3000).map((chunk, index) => ({
+          text: '🔥 *Récord de racha: ' + streak.days + (streak.days === 1 ? ' día*' : ' días*') +
+            (index ? ' (continuación ' + (index + 1) + ')' : '') + '\n' + chunk
+        }));
       }
     } else if (name === '!ganadores' && args.length === 0) {
       responseMessages = buildWinnerHistoryMessages(await getWinnerHistory(groupJid, today.toISOString().slice(0, 10)));
