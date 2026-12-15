@@ -1,5 +1,5 @@
 export function normalizeJid(jid) {
-  return jid?.replace(/:\\d+@/, '@') ?? null;
+  return jid?.replace(/:\d+@/, '@') ?? null;
 }
 
 export function isMainAdmin(senderJid, adminJid) {
