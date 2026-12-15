@@ -2,17 +2,19 @@
 
 Bot de WhatsApp para contar mensajes con 💩 y publicar rankings por grupo.
 
-## Estado
+## Estado actual
 
-El proyecto está en desarrollo. La primera base del proyecto incluye:
-- Configuración por variables de entorno.
+En desarrollo. La base del proyecto incluye:
+- Configuración mediante variables de entorno.
 - Esquema PostgreSQL para grupos, participantes, mensajes, publicaciones, errores y auditoría.
-- Parser inicial de mensajes permitidos.
-- Registro idempotente para evitar duplicados de mensajes reentregados.
-- Funciones puras de cálculo de rankings y desempates.
-- Pruebas automatizadas iniciales.
+- Parser para mensajes de texto, respuestas, captions de imágenes y captions de videos.
+- Exclusión de reacciones, documentos, audios, mensajes reenviados y bienvenida.
+- Registro idempotente por identificador de mensaje.
+- Cliente inicial de WhatsApp mediante Baileys, QR en consola y reconexión automática.
+- Filtro para contabilizar únicamente el grupo configurado.
+- Cálculo inicial de rankings y pruebas automatizadas.
 
-La conexión de WhatsApp, los comandos, los programadores de rankings y el despliegue todavía no están implementados. No ejecutar en producción hasta completar esos módulos.
+Todavía faltan los comandos, rankings programados, felicitaciones, gestión de integrantes, notificaciones al administrador, exportación Excel y despliegue. No usar en producción hasta completar esas partes y probar la sesión real.
 
 ## Requisitos
 
@@ -20,18 +22,36 @@ La conexión de WhatsApp, los comandos, los programadores de rankings y el despl
 - PostgreSQL.
 - Una instancia de Render para alojar el servicio cuando esté terminado.
 
-## Desarrollo local
+## Configuración local
 
 1. Instalar dependencias: `npm install`.
-2. Copiar `.env.example` a `.env` y completar `DATABASE_URL`.
-3. Crear las tablas ejecutando `src/db/schema.sql` en PostgreSQL.
-4. Ejecutar las pruebas: `npm test`.
-5. Verificar sintaxis: `npm run check`.
+2. Copiar `.env.example` a `.env`.
+3. Completar `DATABASE_URL` y, cuando se conozca, `WHATSAPP_GROUP_JID`.
+4. Crear las tablas: `npm run migrate`.
+5. Ejecutar las pruebas: `npm test`.
+6. Revisar sintaxis: `npm run check`.
+7. Iniciar: `npm start`.
 
-## Variables
+El QR aparecerá en la consola. Escanearlo desde WhatsApp > Dispositivos vinculados.
 
-Ver `.env.example`. La zona horaria del proyecto está fijada a `America/Montevideo`.
+## Variables importantes
+
+- `DATABASE_URL`: conexión PostgreSQL.
+- `DATABASE_SSL`: usar `true` cuando el proveedor requiera SSL.
+- `WHATSAPP_AUTH_DIR`: directorio donde se guarda la sesión de WhatsApp.
+- `WHATSAPP_GROUP_JID`: identificador del grupo que se contabilizará.
+- `WHATSAPP_ADMIN_JID`: JID del administrador principal (se utilizará en la etapa de comandos y avisos).
+- `WHATSAPP_IGNORED_BOT_JIDS`: JIDs conocidos de otros bots, separados por comas.
+- `TZ`: debe ser `America/Montevideo`.
+
+## Consideraciones de WhatsApp
+
+El proceso escucha eventos nuevos (`notify`). No procesa el lote `append` de sincronización inicial porque podría contener historial antiguo y provocar conteos retroactivos no deseados. La recuperación tras desconexiones aún no está implementada; la deduplicación de la base ya está preparada para evitar dobles registros cuando se incorporen reintentos controlados.
+
+Baileys no ofrece una forma universal y fiable de identificar automáticamente todas las cuentas que sean bots. Por eso se ignora al propio bot y se puede configurar una lista de JIDs de otros bots conocidos.
+
+La sesión de WhatsApp se guarda en disco mediante el estado multiarchivo de Baileys. En Render habrá que usar un disco persistente montado en el directorio de autenticación; el disco efímero puede perder la sesión al reiniciar o desplegar.
 
 ## Limitación de recuperación
 
-La aplicación usará deduplicación por identificador de mensaje y conservará la hora original del envío cuando WhatsApp la proporcione. La recuperación tras desconexiones será de mejor esfuerzo: WhatsApp no garantiza que todo el historial de mensajes esté disponible para reconstruir eventos perdidos.
+La aplicación conservará el timestamp original de cada mensaje y deduplicará por identificador. Aun así, WhatsApp no garantiza que todo el historial de mensajes esté disponible para reconstruir eventos perdidos durante una desconexión.
