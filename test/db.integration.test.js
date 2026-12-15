@@ -276,6 +276,18 @@ test('integra consultas, analítica, silencios, feedback y publicaciones en Post
     const rejoined = await registerJoinedParticipant(groupJid, bob, 'Bob');
     assert.deepEqual(rejoined, { known: true, wasAway: true });
     assert.equal((await getParticipants(groupJid)).find((item) => item.jid === bob).is_current, true);
+
+    const unknownFormer = 'former-member@s.whatsapp.net';
+    await recordCountableMessage({
+      ...concurrentMessage,
+      participantJid: unknownFormer,
+      messageId: 'recovered-unknown-former',
+      sentAt: new Date('2026-11-26T13:04:00Z')
+    }, { displayName: 'Exintegrante', phoneNumber: null, isHistorical: true });
+    assert.equal(
+      (await getParticipants(groupJid)).find((item) => item.jid === unknownFormer).is_current,
+      false
+    );
   } finally {
     await query('DELETE FROM groups WHERE jid = $1', ['rollback-integration@g.us']);
     await query('DELETE FROM bot_errors WHERE group_jid = $1', [groupJid]);
