@@ -262,6 +262,20 @@ test('integra consultas, analítica, silencios, feedback y publicaciones en Post
       ['rollback-integration@g.us']
     );
     assert.deepEqual(rollbackState.rows[0], { groups: 0, participants: 0, messages: 0 });
+
+    // Un mensaje histórico recuperado no debe marcar como actual a quien ya salió.
+    await markParticipantLeft(groupJid, bob);
+    const recoveredAfterDeparture = await recordCountableMessage({
+      ...concurrentMessage,
+      participantJid: bob,
+      messageId: 'recovered-after-departure',
+      sentAt: new Date('2026-11-26T13:03:00Z')
+    }, { displayName: 'Bob', phoneNumber: null });
+    assert.equal(recoveredAfterDeparture.counted, true);
+    assert.equal((await getParticipants(groupJid)).find((item) => item.jid === bob).is_current, false);
+    const rejoined = await registerJoinedParticipant(groupJid, bob, 'Bob');
+    assert.deepEqual(rejoined, { known: true, wasAway: true });
+    assert.equal((await getParticipants(groupJid)).find((item) => item.jid === bob).is_current, true);
   } finally {
     await query('DELETE FROM groups WHERE jid = $1', ['rollback-integration@g.us']);
     await query('DELETE FROM bot_errors WHERE group_jid = $1', [groupJid]);
