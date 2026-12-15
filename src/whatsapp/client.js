@@ -25,9 +25,11 @@ let pendingDisconnectSave = Promise.resolve();
 let reconnectAttempts = 0;
 let reconnectTimer = null;
 let activeSocket = null;
+let startPromise = null;
+let stopping = false;
 
 function scheduleReconnect() {
-  if (reconnectTimer) return;
+  if (stopping || reconnectTimer) return;
   const delay = getReconnectDelay(reconnectAttempts);
   reconnectAttempts += 1;
   logger.warn({ delayMs: delay, attempt: reconnectAttempts }, 'Se programó un nuevo intento de conexión.');
@@ -72,9 +74,10 @@ async function flushAdminNotifications(socket) {
   }
 }
 
-export async function startWhatsApp() {
+async function createWhatsAppSocket() {
   const recoverySince = config.groupJid ? await getLastWhatsAppConnection(config.groupJid) : null;
   const { state, saveCreds } = await useMultiFileAuthState(config.authDir);
+  if (stopping) return null;
 
   const socket = makeWASocket({
     auth: state,
@@ -157,7 +160,7 @@ export async function startWhatsApp() {
         }
       }
       const statusCode = lastDisconnect?.error?.output?.statusCode;
-      const shouldReconnect = statusCode !== DisconnectReason.loggedOut;
+      const shouldReconnect = !stopping && statusCode !== DisconnectReason.loggedOut;
       logger.warn({ statusCode, shouldReconnect }, 'Conexión de WhatsApp cerrada.');
       if (shouldReconnect) {
         scheduleReconnect();
@@ -292,4 +295,42 @@ export async function startWhatsApp() {
   });
 
   return socket;
+}
+
+export function startWhatsApp() {
+  if (stopping) return Promise.resolve(null);
+  if (startPromise) return startPromise;
+  startPromise = createWhatsAppSocket().finally(() => {
+    startPromise = null;
+  });
+  return startPromise;
+}
+
+export async function stopWhatsApp() {
+  stopping = true;
+  if (reconnectTimer) {
+    clearTimeout(reconnectTimer);
+    reconnectTimer = null;
+  }
+
+  publicationScheduler?.stop();
+  publicationScheduler = null;
+
+  const socket = activeSocket;
+  activeSocket = null;
+  if (socket) {
+    try {
+      socket.end(new Error('Cierre controlado del servicio.'));
+    } catch (error) {
+      logger.warn({ err: error }, 'No se pudo cerrar limpiamente el socket de WhatsApp.');
+    }
+  }
+
+  if (startPromise) {
+    try {
+      await startPromise;
+    } catch (error) {
+      logger.warn({ err: error }, 'La inicialización de WhatsApp terminó con un error durante el apagado.');
+    }
+  }
 }
