@@ -14,6 +14,7 @@ En desarrollo. La base del proyecto incluye:
 - Filtro para contabilizar únicamente el grupo configurado.
 - Cálculo de rankings diarios, globales, semanales, mensuales y anuales, con desempate temporal.
 - Consultas de rankings y comandos iniciales: `!diario`, `!global`, `!top10`, `!semanal`, `!mes`, `!año`, `!podio`, `!mis puntos`, `!participantes`, `!estado`, `!configuracion`, `!info`, `!reglas` y `!ayuda`.
+- Analítica histórica: `!historial`, `!record`, `!racha`, `!ganadores` y `!estadisticas grupo`; las respuestas extensas se dividen en varios mensajes.
 - Controles administrativos `!silencio` y `!silencioranking`, protegidos por `WHATSAPP_ADMIN_JID` y con auditoría de cambios.
 - Cálculo aislado y probado de límites de períodos calendario.
 - Publicador automático diario y global, semanal los domingos, mensual al cierre de mes y anual el 31 de diciembre, siempre a las 23:59 de Uruguay.
@@ -22,7 +23,7 @@ En desarrollo. La base del proyecto incluye:
 - `!silencio` pausa bienvenidas, avisos de regreso y felicitaciones (incluido Año Nuevo), sin pausar conteo ni rankings.
 - `!silencioranking` pausa las publicaciones automáticas diarias, globales, semanales, mensuales y anuales; las consultas manuales siguen disponibles.
 
-Todavía faltan comandos históricos y administrativos adicionales, historial, récords, rachas, sugerencias/denuncias, notificaciones al administrador, exportación Excel y despliegue. La entrega de WhatsApp no puede ser exactamente una vez ante una caída entre el envío y la confirmación en PostgreSQL; el progreso guardado minimiza duplicados, pero no elimina esa ventana. No usar en producción hasta completar esas partes y probar la sesión real.
+Todavía faltan comandos administrativos adicionales, sugerencias/denuncias, notificaciones al administrador, exportación Excel y despliegue. La entrega de WhatsApp no puede ser exactamente una vez ante una caída entre el envío y la confirmación en PostgreSQL; el progreso guardado minimiza duplicados, pero no elimina esa ventana. No usar en producción hasta completar esas partes y probar la sesión real.
 
 ## Requisitos
 
