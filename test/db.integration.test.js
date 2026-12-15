@@ -12,6 +12,8 @@ test('integra consultas, analítica, silencios, feedback y publicaciones en Post
   const { claimPublication, claimRetryablePublications, advancePublication, markPublicationSent, markPublicationFailed } = await import('../src/db/publications.js');
   const { getExportMessages, getExportPublications } = await import('../src/db/export.js');
   const { getLastWhatsAppConnection, markWhatsAppConnected } = await import('../src/db/recovery.js');
+  const { syncGroupMembers, registerJoinedParticipant, markParticipantLeft } = await import('../src/db/participants.js');
+  const { getParticipants } = await import('../src/db/queries.js');
   const { notifyAdmin } = await import('../src/whatsapp/admin-notifier.js');
   const groupJid = 'ci-integration@g.us';
   const ana = 'ana@s.whatsapp.net';
@@ -30,6 +32,22 @@ test('integra consultas, analítica, silencios, feedback y publicaciones en Post
         [groupJid, jid, name]
       );
     }
+
+    await syncGroupMembers(groupJid, 'Grupo sincronizado', [
+      { id: 'ana:4@s.whatsapp.net', name: 'Ana actualizada' },
+      { id: cora, name: 'Cora' }
+    ]);
+    let syncedParticipants = await getParticipants(groupJid);
+    assert.equal(syncedParticipants.find((item) => item.jid === bob).is_current, false);
+    assert.equal(syncedParticipants.find((item) => item.jid === ana).name, 'Ana actualizada');
+    const returnStatus = await registerJoinedParticipant(groupJid, bob, 'Bob regresó');
+    assert.deepEqual(returnStatus, { known: true, wasAway: true });
+    syncedParticipants = await getParticipants(groupJid);
+    assert.equal(syncedParticipants.find((item) => item.jid === bob).is_current, true);
+    assert.equal(syncedParticipants.find((item) => item.jid === bob).name, 'Bob regresó');
+    await markParticipantLeft(groupJid, bob);
+    assert.equal((await getParticipants(groupJid)).find((item) => item.jid === bob).is_current, false);
+    await registerJoinedParticipant(groupJid, bob, 'Bob');
 
     const messages = [
       [ana, 'a1', '2026-11-23T14:00:00Z', '2026-11-23'],
