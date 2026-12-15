@@ -33,7 +33,11 @@ export async function notifyAdmin(socket, groupJid, eventType, message) {
     }
     return deliveredCurrent;
   } catch (error) {
-    await markAdminNotificationFailed(sendingId, error);
+    try {
+      await markAdminNotificationFailed(sendingId, error);
+    } catch (storageError) {
+      console.error('No se pudo guardar el fallo de notificación privada:', storageError);
+    }
     await recordBotError(groupJid, 'admin_notification_delivery', error, { notificationId: sendingId, eventType });
     return false;
   }
