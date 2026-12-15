@@ -3,6 +3,7 @@ import { getRanking, getParticipantSummary, getGroupOverview, getParticipants, g
 import { isMainAdmin } from './admin-auth.js';
 import { parseDateDMY, parseMonthMY } from './date-parser.js';
 import { getPodium } from '../core/rankings.js';
+import { buildRankingMessages } from '../core/ranking-format.js';
 import { getMessageHistory, getDailyRecord, getLongestStreak, getGroupStatistics, getWinnerHistory } from '../db/analytics.js';
 import { buildHistoryMessages, buildWinnerHistoryMessages, chunkTextLines, formatUruguayTimestamp } from '../core/analytics-format.js';
 import { getRecentBotErrors, clearBotErrors, getLastPublication, recordBotError, recordAdminEvent, enqueueAdminNotification } from '../db/diagnostics.js';
@@ -36,14 +37,6 @@ function todayMontevideo() {
 
 function formatDate(date) {
   return new Intl.DateTimeFormat('es-UY', { timeZone: 'America/Montevideo', dateStyle: 'short' }).format(date);
-}
-
-function formatRanking(ranking, title, limit = Infinity) {
-  if (!ranking.length) return `📊 ${title}\nTodavía no hay participantes registrados.`;
-  const rows = ranking.slice(0, limit).map((row, index) =>
-    `${index + 1}. ${row.name} — ${row.points} ${row.points === 1 ? 'punto' : 'puntos'}`
-  );
-  return `📊 *${title}*\n\n${rows.join('\n')}`;
 }
 
 function getCommand(text) {
@@ -155,16 +148,16 @@ export async function handleGroupCommand(socket, rawMessage) {
             : type === 'weekly' ? `Semanal — semana del ${formatDate(date)}`
             : type === 'monthly' ? `Mensual — ${new Intl.DateTimeFormat('es-UY', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(date)}`
             : `Anual — ${date.getUTCFullYear()}`;
-          response = formatRanking(ranking, label);
+          responseMessages = buildRankingMessages(ranking, label);
         }
       }
     } else if (name === '!top10') {
-      response = formatRanking(await getRanking(groupJid, 'global', today), 'Top 10 global', 10);
+      responseMessages = buildRankingMessages(await getRanking(groupJid, 'global', today), 'Top 10 global', 10);
     } else if (name === '!podio') {
       const period = args[0]?.toLowerCase();
       const types = { diario: 'daily', semanal: 'weekly', mensual: 'monthly', anual: 'yearly', global: 'global' };
       if (!types[period] || args.length !== 1) response = 'Uso: !podio diario|semanal|mensual|anual|global';
-      else response = formatRanking(getPodium(await getRanking(groupJid, types[period], today)), `Podio ${period}`);
+      else responseMessages = buildRankingMessages(getPodium(await getRanking(groupJid, types[period], today)), `Podio ${period}`);
     } else if (name === '!mis' && args[0]?.toLowerCase() === 'puntos' && args.length === 1) {
       const summary = await getParticipantSummary(groupJid, senderJid, today);
       if (!summary.daily || !summary.global) response = 'Todavía no figurás en el registro de participantes.';
@@ -175,9 +168,16 @@ export async function handleGroupCommand(socket, rawMessage) {
       }
     } else if (name === '!participantes' && args.length === 0) {
       const participants = await getParticipants(groupJid);
-      response = participants.length
-        ? `👥 *Participantes*\n\n${participants.map((p, i) => `${i + 1}. ${p.name} — ${p.points} puntos — ${p.is_current ? 'actual' : 'antiguo'}`).join('\n')}`
-        : 'Todavía no hay participantes registrados.';
+      if (!participants.length) {
+        response = 'Todavía no hay participantes registrados.';
+      } else {
+        const lines = participants.map((p, i) =>
+          (i + 1) + '. ' + p.name + ' — ' + p.points + ' puntos — ' + (p.is_current ? 'actual' : 'antiguo')
+        );
+        responseMessages = chunkTextLines(lines, 3000).map((chunk, index) => ({
+          text: '👥 *Participantes*' + (index ? ' (continuación ' + (index + 1) + ')' : '') + '\n\n' + chunk
+        }));
+      }
     } else if (name === '!historial' && args.length === 0) {
       const history = await getMessageHistory(groupJid, senderJid);
       responseMessages = history.length
