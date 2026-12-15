@@ -1,16 +1,21 @@
 import pino from 'pino';
 import { config } from './config.js';
 import { checkDatabase, closeDatabase } from './db/index.js';
+import { startWhatsApp } from './whatsapp/client.js';
 
 const logger = pino({ level: config.logLevel });
+let shuttingDown = false;
 
 async function main() {
   await checkDatabase();
   logger.info('Conexión con PostgreSQL verificada.');
-  logger.info('Base del proyecto cargada. La conexión de WhatsApp y los comandos se incorporarán en los siguientes módulos.');
+  await startWhatsApp();
+  logger.info('Servicio iniciado. Esperando eventos de WhatsApp.');
 }
 
 async function shutdown(signal) {
+  if (shuttingDown) return;
+  shuttingDown = true;
   logger.info({ signal }, 'Cerrando servicio...');
   try {
     await closeDatabase();
