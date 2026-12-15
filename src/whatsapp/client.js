@@ -288,8 +288,15 @@ async function createWhatsAppSocket() {
         }
       } catch (error) {
         logger.error({ err: error, messageId: rawMessage?.key?.id }, 'No se pudo procesar un mensaje entrante.');
-        await recordBotError(rawMessage?.key?.remoteJid, 'incoming_message', error, { messageId: rawMessage?.key?.id });
-        await notifyAdmin(socket, rawMessage?.key?.remoteJid, 'incoming_message_error', '⚠️ No se pudo procesar un mensaje entrante: ' + String(error?.message ?? error).slice(0, 1200));
+        const reporting = await Promise.allSettled([
+          recordBotError(rawMessage?.key?.remoteJid, 'incoming_message', error, { messageId: rawMessage?.key?.id }),
+          notifyAdmin(socket, rawMessage?.key?.remoteJid, 'incoming_message_error', '⚠️ No se pudo procesar un mensaje entrante: ' + String(error?.message ?? error).slice(0, 1200))
+        ]);
+        for (const result of reporting) {
+          if (result.status === 'rejected') {
+            logger.error({ err: result.reason, messageId: rawMessage?.key?.id }, 'No se pudo registrar o notificar el fallo del mensaje entrante.');
+          }
+        }
       }
     }
   });
