@@ -288,6 +288,13 @@ test('integra consultas, analítica, silencios, feedback y publicaciones en Post
       (await getParticipants(groupJid)).find((item) => item.jid === unknownFormer).is_current,
       false
     );
+
+    await recordCountableMessage({
+      ...concurrentMessage,
+      messageId: 'recovered-old-name',
+      sentAt: new Date('2026-11-26T13:05:00Z')
+    }, { displayName: 'Ana antigua', phoneNumber: null, isHistorical: true });
+    assert.equal((await getParticipants(groupJid)).find((item) => item.jid === ana).name, 'Ana');
   } finally {
     await query('DELETE FROM groups WHERE jid = $1', ['rollback-integration@g.us']);
     await query('DELETE FROM bot_errors WHERE group_jid = $1', [groupJid]);
