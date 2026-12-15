@@ -12,7 +12,7 @@ export function getMontevideoParts(date = new Date()) {
     minute: '2-digit',
     hourCycle: 'h23'
   }).formatToParts(date);
-  return Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  return Object.fromEntries(parts.filter((part) => part.type !== 'literal').map((part) => [part.type, part.value]));
 }
 
 export function getDuePublications(date = new Date()) {
