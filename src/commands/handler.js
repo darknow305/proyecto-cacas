@@ -8,6 +8,7 @@ import { getRecentBotErrors, clearBotErrors, getLastPublication, recordBotError,
 import { createFeedback, markFeedbackNotified, markFeedbackNotificationFailed } from '../db/feedback.js';
 import { getExportMessages, getExportPublications } from '../db/export.js';
 import { buildGroupExport } from '../core/export-workbook.js';
+import { notifyAdmin } from '../whatsapp/admin-notifier.js';
 
 let restartScheduled = false;
 
@@ -370,6 +371,7 @@ export async function handleGroupCommand(socket, rawMessage) {
   } catch (error) {
     console.error('Error ejecutando comando', name, error);
     await recordBotError(groupJid, 'command:' + name, error, { senderJid });
+    await notifyAdmin(socket, groupJid, 'command_error', '⚠️ Falló el comando ' + name + ': ' + String(error?.message ?? error).slice(0, 1200));
     await socket.sendMessage(groupJid, { text: 'No pude completar ese comando por un error interno. El problema quedó registrado en los logs.' }, { quoted: rawMessage });
     return true;
   }
