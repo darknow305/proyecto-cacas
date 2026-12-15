@@ -93,3 +93,19 @@ ALTER TABLE ranking_publications
 
 CREATE INDEX IF NOT EXISTS ranking_publications_retry_idx
   ON ranking_publications (group_jid, status, locked_at);
+
+
+CREATE TABLE IF NOT EXISTS user_feedback (
+  id BIGSERIAL PRIMARY KEY,
+  group_jid TEXT NOT NULL REFERENCES groups(jid) ON DELETE CASCADE,
+  participant_jid TEXT NOT NULL,
+  display_name TEXT NOT NULL,
+  feedback_type TEXT NOT NULL CHECK (feedback_type IN ('suggestion', 'report')),
+  message TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  admin_notified_at TIMESTAMPTZ,
+  notification_error TEXT
+);
+
+CREATE INDEX IF NOT EXISTS user_feedback_group_created_idx
+  ON user_feedback (group_jid, created_at DESC);
