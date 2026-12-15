@@ -122,7 +122,7 @@ export async function handleGroupCommand(socket, rawMessage) {
       } else if (!isMainAdmin(senderJid, config.adminJid)) {
         response = '⛔ Este comando está reservado al administrador principal.';
       } else {
-        const enabled = await toggleGroupSetting(groupJid, name === '!silencio' ? 'automatic' : 'rankings');
+        const enabled = await toggleGroupSetting(groupJid, name === '!silencio' ? 'automatic' : 'rankings', senderJid);
         response = name === '!silencio'
           ? `🔕 Silencio de mensajes automáticos ${enabled ? 'ACTIVADO' : 'DESACTIVADO'}. ${enabled ? 'Se omitirán bienvenidas, avisos de regreso y felicitaciones.' : 'Se volverán a enviar bienvenidas, avisos de regreso y felicitaciones.'} El conteo y los rankings no se modifican.`
           : `📊 Silencio de rankings automáticos ${enabled ? 'ACTIVADO' : 'DESACTIVADO'}. ${enabled ? 'Se pausarán las publicaciones diarias, globales, semanales, mensuales y anuales.' : 'Se reanudarán las publicaciones automáticas.'} El conteo y las consultas manuales siguen funcionando.`;
