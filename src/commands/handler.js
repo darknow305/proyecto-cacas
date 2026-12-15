@@ -5,6 +5,7 @@ import { getPodium } from '../core/rankings.js';
 import { getMessageHistory, getDailyRecord, getLongestStreak, getGroupStatistics, getWinnerHistory } from '../db/analytics.js';
 import { buildHistoryMessages, buildWinnerHistoryMessages, chunkTextLines, formatUruguayTimestamp } from '../core/analytics-format.js';
 import { getRecentBotErrors, clearBotErrors, getLastPublication, recordBotError } from '../db/diagnostics.js';
+import { createFeedback, markFeedbackNotified, markFeedbackNotificationFailed } from '../db/feedback.js';
 
 function normalizeJid(jid) {
   return jid?.replace(/:\d+@/, '@') ?? null;
@@ -88,6 +89,8 @@ const HELP = `🤖 *Comandos disponibles*
 !estadisticas grupo — estadísticas generales del grupo
 !errores — últimos errores técnicos (administrador)
 !limpiarerrores confirmar — limpiar errores (administrador)
+!sugerencias [propuesta] — enviar una sugerencia al administrador
+!denunciar [motivo] — enviar una denuncia privada al administrador
 !participantes — participantes, puntos y estado
 !estado — estado de la información registrada
 !configuracion — configuración general
@@ -233,6 +236,39 @@ export async function handleGroupCommand(socket, rawMessage) {
         '\nPromedio diario desde el primer punto: ' + stats.averagePerDay +
         '\nPrimer día de actividad: ' + (stats.firstDay ? formatDate(new Date(stats.firstDay + 'T12:00:00Z')) : 'sin actividad') +
         '\nRécord diario: ' + stats.dailyRecord + ' puntos';
+    } else if (name === '!sugerencias' || name === '!denunciar') {
+      const message = parsed.raw.replace(/^\\S+\\s*/, '').trim();
+      if (!message) {
+        response = name === '!sugerencias'
+          ? 'Uso: !sugerencias [escribí tu propuesta]'
+          : 'Uso: !denunciar [describí el motivo]';
+      } else if (message.length > 3000) {
+        response = 'El texto es demasiado largo. El máximo permitido es de 3000 caracteres.';
+      } else {
+        const feedbackType = name === '!sugerencias' ? 'suggestion' : 'report';
+        const saved = await createFeedback(groupJid, senderJid, feedbackType, message);
+        if (!config.adminJid) {
+          response = 'Tu mensaje quedó guardado, pero el administrador todavía no está configurado para recibir avisos privados.';
+        } else {
+          const heading = feedbackType === 'suggestion' ? '💡 Nueva sugerencia' : '🚩 Nueva denuncia';
+          try {
+            await socket.sendMessage(config.adminJid, {
+              text: heading + '\nGrupo: ' + (rawMessage.pushName ? (await getGroupOverview(groupJid)).group_subject ?? groupJid : groupJid) +
+                '\nDe: ' + saved.displayName +
+                '\nFecha: ' + formatUruguayTimestamp(saved.createdAt) +
+                '\n\n' + message
+            });
+            await markFeedbackNotified(saved.id);
+            response = feedbackType === 'suggestion'
+              ? '✅ Tu sugerencia quedó registrada y fue enviada en privado al administrador.'
+              : '✅ Tu denuncia quedó registrada y fue enviada en privado al administrador.';
+          } catch (notificationError) {
+            await markFeedbackNotificationFailed(saved.id, notificationError);
+            await recordBotError(groupJid, 'feedback_notification', notificationError, { feedbackId: saved.id });
+            response = 'Tu mensaje quedó guardado, pero no se pudo entregar la notificación privada al administrador. El fallo quedó registrado.';
+          }
+        }
+      }
     } else if (name === '!errores') {
       if (args.length !== 0) response = 'Uso: !errores';
       else if (!config.adminJid || !isMainAdmin(senderJid, config.adminJid)) {
