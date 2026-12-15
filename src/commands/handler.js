@@ -132,6 +132,7 @@ export async function handleGroupCommand(socket, rawMessage) {
   const { name, args } = parsed;
   const today = todayMontevideo();
   let response;
+  let responseMessages;
 
   try {
     if (name === '!silencio' || name === '!silencioranking') {
