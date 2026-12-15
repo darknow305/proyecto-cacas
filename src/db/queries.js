@@ -81,6 +81,33 @@ export async function getParticipants(groupJid) {
   return result.rows;
 }
 
+export async function toggleGroupSetting(groupJid, setting) {
+  const columns = {
+    automatic: 'silence_automatic',
+    rankings: 'silence_rankings'
+  };
+  const column = columns[setting];
+  if (!column) throw new Error('Configuración de silencio desconocida.');
+
+  const result = await query(
+    `INSERT INTO group_settings (group_jid, ${column})
+     VALUES ($1, TRUE)
+     ON CONFLICT (group_jid) DO UPDATE
+       SET ${column} = NOT group_settings.${column},
+           updated_at = NOW()
+     RETURNING ${column} AS enabled`,
+    [groupJid]
+  );
+
+  await query(
+    `INSERT INTO admin_events (group_jid, event_type, details)
+     VALUES ($1, $2, $3::jsonb)`,
+    [groupJid, setting === 'automatic' ? 'toggle_silence_automatic' : 'toggle_silence_rankings',
+      JSON.stringify({ enabled: result.rows[0].enabled })]
+  );
+  return result.rows[0].enabled;
+}
+
 export async function getGroupSettings(groupJid) {
   const result = await query(
     `SELECT silence_automatic AS "silenceAutomatic",
