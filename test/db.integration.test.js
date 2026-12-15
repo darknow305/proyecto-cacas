@@ -48,6 +48,7 @@ test('integra consultas, analítica, silencios, feedback y publicaciones en Post
     await markParticipantLeft(groupJid, bob);
     assert.equal((await getParticipants(groupJid)).find((item) => item.jid === bob).is_current, false);
     await registerJoinedParticipant(groupJid, bob, 'Bob');
+    await registerJoinedParticipant(groupJid, ana, 'Ana');
 
     const messages = [
       [ana, 'a1', '2026-11-23T14:00:00Z', '2026-11-23'],
