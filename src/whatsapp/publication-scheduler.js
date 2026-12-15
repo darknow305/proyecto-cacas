@@ -1,0 +1,102 @@
+import { config } from '../config.js';
+import { getDuePublications } from '../core/publication-schedule.js';
+import { buildPublicationPayload } from '../core/publication-messages.js';
+import { getRanking, getGroupSettings } from '../db/queries.js';
+import {
+  claimPublication,
+  claimRetryablePublications,
+  advancePublication,
+  markPublicationSent,
+  markPublicationFailed
+} from '../db/publications.js';
+
+const POLL_INTERVAL_MS = 5_000;
+let activeSocket = null;
+let timer = null;
+let running = false;
+
+async function deliverClaim(socket, groupJid, publication) {
+  try {
+    const messages = publication.payload?.messages;
+    if (!Array.isArray(messages)) throw new Error('La publicación guardada no contiene una lista válida de mensajes.');
+    let index = Number(publication.messageIndex ?? 0);
+    while (index < messages.length) {
+      const message = messages[index];
+      await socket.sendMessage(groupJid, message);
+      index += 1;
+      await advancePublication(publication.id, index);
+    }
+    await markPublicationSent(publication.id);
+  } catch (error) {
+    try {
+      await markPublicationFailed(publication.id, error);
+    } catch (databaseError) {
+      console.error('No se pudo marcar como fallida la publicación:', databaseError);
+    }
+    console.error('Falló la publicación automática:', error);
+  }
+}
+
+async function retryFailed(socket, groupJid) {
+  const retryable = await claimRetryablePublications(groupJid, 5);
+  for (const publication of retryable) {
+    await deliverClaim(socket, groupJid, publication);
+  }
+}
+
+async function publishDue(socket, groupJid, due) {
+  const settings = await getGroupSettings(groupJid);
+  if (settings.silenceRankings) return;
+
+  for (const item of due) {
+    const ranking = await getRanking(groupJid, item.type, item.value);
+    const payload = buildPublicationPayload(item.type, item.periodKey, item.value, ranking);
+    const publication = await claimPublication(groupJid, item.type, item.periodKey, payload);
+    if (publication) await deliverClaim(socket, groupJid, publication);
+  }
+}
+
+async function tick() {
+  if (running || !activeSocket || !activeSocket.user?.id || !config.groupJid) return;
+  running = true;
+  try {
+    const groupJid = config.groupJid;
+    const settings = await getGroupSettings(groupJid);
+    if (!settings.silenceRankings) {
+      // Primero reanuda publicaciones interrumpidas; luego evalúa los cierres de hoy.
+      await retryFailed(activeSocket, groupJid);
+      const due = getDuePublications(new Date());
+      if (due.length) await publishDue(activeSocket, groupJid, due);
+    }
+  } catch (error) {
+    console.error('Error en el programador de rankings:', error);
+  } finally {
+    running = false;
+  }
+}
+
+export function startPublicationScheduler(groupJid = config.groupJid) {
+  if (!groupJid) {
+    console.warn('Programador de rankings inactivo: falta WHATSAPP_GROUP_JID.');
+    return { setSocket() {}, stop() {} };
+  }
+  if (timer) {
+    return {
+      setSocket(socket) { activeSocket = socket; },
+      stop() { clearInterval(timer); timer = null; activeSocket = null; }
+    };
+  }
+  timer = setInterval(() => {
+    void tick();
+  }, POLL_INTERVAL_MS);
+  timer.unref?.();
+  void tick();
+  return {
+    setSocket(socket) { activeSocket = socket; },
+    stop() {
+      clearInterval(timer);
+      timer = null;
+      activeSocket = null;
+    }
+  };
+}
