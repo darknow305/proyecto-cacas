@@ -19,6 +19,7 @@ test('integra consultas, analítica, silencios, feedback y publicaciones en Post
   const cora = 'cora@s.whatsapp.net';
 
   try {
+    await query('DELETE FROM groups WHERE jid = $1', ['rollback-integration@g.us']);
     await query('DELETE FROM bot_errors WHERE group_jid = $1', [groupJid]);
     await query('DELETE FROM groups WHERE jid = $1', [groupJid]);
     await query('INSERT INTO groups (jid, subject) VALUES ($1, $2)', [groupJid, 'Grupo de integración']);
@@ -150,6 +151,19 @@ test('integra consultas, analítica, silencios, feedback y publicaciones en Post
     );
     assert.equal(distinctResults.filter((result) => result.counted).length, 2);
     assert.equal(await getGroupMessageCount(groupJid), 15);
+
+    // La fecha del ranking debe usar Uruguay, no la zona horaria del servidor.
+    const uruguayBoundary = await recordCountableMessage({
+      ...concurrentMessage,
+      messageId: 'uruguay-midnight-boundary',
+      sentAt: new Date('2026-11-27T02:30:00Z')
+    }, participant);
+    assert.equal(uruguayBoundary.counted, true);
+    const boundaryDate = await query(
+      'SELECT local_date::text AS local_date FROM counted_messages WHERE group_jid = $1 AND whatsapp_message_id = $2',
+      [groupJid, 'uruguay-midnight-boundary']
+    );
+    assert.equal(boundaryDate.rows[0].local_date, '2026-11-26');
 
     // Si falla el INSERT del mensaje, el grupo y el participante creados
     // dentro de la misma operación deben revertirse también.
