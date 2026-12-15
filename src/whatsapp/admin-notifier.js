@@ -1,6 +1,7 @@
 import { config } from '../config.js';
 import {
   enqueueAdminNotification,
+  getPendingAdminNotifications,
   markAdminNotificationSent,
   markAdminNotificationFailed,
   recordBotError
@@ -18,8 +19,7 @@ export async function notifyAdmin(socket, groupJid, eventType, message) {
   if (!socket?.user?.id) return false;
 
   try {
-    const pending = await import('../db/diagnostics.js');
-    const notifications = await pending.getPendingAdminNotifications(config.adminJid, 10);
+    const notifications = await getPendingAdminNotifications(config.adminJid, 10);
     const current = notifications.find((item) => item.id === notificationId);
     if (!current) return false;
     await socket.sendMessage(config.adminJid, { text: current.message });
