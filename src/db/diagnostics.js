@@ -59,3 +59,42 @@ export async function recordAdminEvent(groupJid, actorJid, eventType, details = 
     [groupJid, actorJid, eventType, JSON.stringify(details)]
   );
 }
+
+export async function enqueueAdminNotification(adminJid, groupJid, eventType, message) {
+  if (!adminJid) return null;
+  const result = await query(
+    `INSERT INTO admin_notifications (admin_jid, group_jid, event_type, message)
+     VALUES ($1, $2, $3, $4)
+     RETURNING id`,
+    [adminJid, groupJid ?? null, eventType, String(message).slice(0, 4000)]
+  );
+  return result.rows[0].id;
+}
+
+export async function getPendingAdminNotifications(adminJid, limit = 10) {
+  const result = await query(
+    `SELECT id, message FROM admin_notifications
+     WHERE admin_jid = $1 AND status = 'pending'
+     ORDER BY id ASC LIMIT $2`,
+    [adminJid, Math.min(Math.max(Number(limit) || 10, 1), 50)]
+  );
+  return result.rows;
+}
+
+export async function markAdminNotificationSent(id) {
+  await query(
+    `UPDATE admin_notifications
+     SET status = 'sent', sent_at = NOW(), last_error = NULL
+     WHERE id = $1 AND status = 'pending'`,
+    [id]
+  );
+}
+
+export async function markAdminNotificationFailed(id, error) {
+  await query(
+    `UPDATE admin_notifications
+     SET attempts = attempts + 1, last_error = $2
+     WHERE id = $1 AND status = 'pending'`,
+    [id, String(error?.message ?? error).slice(0, 2000)]
+  );
+}
