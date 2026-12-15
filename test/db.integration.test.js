@@ -11,6 +11,7 @@ test('integra consultas, analítica, silencios, feedback y publicaciones en Post
   const { recordBotError, getRecentBotErrors, clearBotErrors, getLastPublication, enqueueAdminNotification, getPendingAdminNotifications, markAdminNotificationSent } = await import('../src/db/diagnostics.js');
   const { claimPublication, advancePublication, markPublicationSent } = await import('../src/db/publications.js');
   const { getExportMessages, getExportPublications } = await import('../src/db/export.js');
+  const { notifyAdmin } = await import('../src/whatsapp/admin-notifier.js');
   const groupJid = 'ci-integration@g.us';
   const ana = 'ana@s.whatsapp.net';
   const bob = 'bob@s.whatsapp.net';
@@ -99,6 +100,14 @@ test('integra consultas, analítica, silencios, feedback y publicaciones en Post
     const notificationId = await enqueueAdminNotification('admin@s.whatsapp.net', groupJid, 'test', 'Aviso de prueba');
     assert.equal((await getPendingAdminNotifications('admin@s.whatsapp.net')).some((item) => item.id === notificationId), true);
     await markAdminNotificationSent(notificationId);
+    const privateMessages = [];
+    const notified = await notifyAdmin({
+      user: { id: 'bot@s.whatsapp.net' },
+      sendMessage: async (jid, payload) => privateMessages.push({ jid, text: payload.text })
+    }, groupJid, 'integration_test', 'Aviso privado de prueba');
+    assert.equal(notified, true);
+    assert.equal(privateMessages.at(-1).jid, 'admin@s.whatsapp.net');
+    assert.equal(privateMessages.at(-1).text, 'Aviso privado de prueba');
 
     const publication = await claimPublication(groupJid, 'daily', '2026-11-23', { messages: [{ text: 'ranking' }] });
     assert.ok(publication.id);
