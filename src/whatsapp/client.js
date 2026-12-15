@@ -223,7 +223,8 @@ async function createWhatsAppSocket() {
           const participantJid = normalizeJid(parsed.participantJid);
           const result = await recordCountableMessage(parsed, {
             displayName: rawMessage.pushName?.trim() || participantJid,
-            phoneNumber: phoneFromJid(participantJid)
+            phoneNumber: phoneFromJid(participantJid),
+            isHistorical: true
           });
           if (result.counted) counted += 1;
           else duplicates += 1;
