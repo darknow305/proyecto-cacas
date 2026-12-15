@@ -123,6 +123,33 @@ test('integra consultas, analítica, silencios, feedback y publicaciones en Post
 
     assert.equal((await getExportMessages(groupJid)).length, 12);
     assert.equal((await getExportPublications(groupJid)).length, 1);
+
+    // La misma entrega simultánea (notify + recuperación) debe sumar un único punto.
+    const { recordCountableMessage, getGroupMessageCount } = await import('../src/db/messages.js');
+    const concurrentMessage = {
+      groupJid,
+      participantJid: ana,
+      messageId: 'concurrent-duplicate',
+      sentAt: new Date('2026-11-26T13:00:00Z'),
+      kind: 'text'
+    };
+    const participant = { displayName: 'Ana', phoneNumber: null };
+    const duplicateResults = await Promise.all(
+      Array.from({ length: 20 }, () => recordCountableMessage(concurrentMessage, participant))
+    );
+    assert.equal(duplicateResults.filter((result) => result.counted).length, 1);
+    assert.equal(await getGroupMessageCount(groupJid), 13);
+
+    // Mensajes distintos del mismo participante, procesados en paralelo, no se pierden.
+    const distinctResults = await Promise.all(
+      ['concurrent-a', 'concurrent-b'].map((messageId) => recordCountableMessage({
+        ...concurrentMessage,
+        messageId,
+        sentAt: new Date('2026-11-26T13:01:00Z')
+      }, participant))
+    );
+    assert.equal(distinctResults.filter((result) => result.counted).length, 2);
+    assert.equal(await getGroupMessageCount(groupJid), 15);
   } finally {
     await query('DELETE FROM bot_errors WHERE group_jid = $1', [groupJid]);
     await query('DELETE FROM admin_notifications WHERE group_jid = $1', [groupJid]);
