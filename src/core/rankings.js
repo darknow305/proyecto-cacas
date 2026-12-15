@@ -28,9 +28,6 @@ export function buildRanking(participants, messages) {
     const row = totals.get(message.participantJid);
     if (!row) continue;
     row.points += 1;
-
-    // Los eventos pueden llegar desordenados tras una reconexión. El instante
-    // de haber alcanzado el total final es el timestamp máximo del período.
     const sentAt = new Date(message.sentAt);
     if (row.reachedAt === null || sentAt > new Date(row.reachedAt)) {
       row.reachedAt = message.sentAt;
@@ -44,8 +41,17 @@ export function getPodium(ranking) {
   return ranking.slice(0, 3).map((row, index) => ({ ...row, position: index + 1 }));
 }
 
+/**
+ * El desempate temporal forma parte de la definición de ganador.
+ * Solo se consideran empatados quienes tengan el mismo puntaje y timestamp
+ * de alcance del puntaje final.
+ */
 export function getWinners(ranking) {
   if (!ranking.length || ranking[0].points === 0) return [];
-  const highest = ranking[0].points;
-  return ranking.filter((row) => row.points === highest);
+  const first = ranking[0];
+  return ranking.filter((row) =>
+    row.points === first.points &&
+    row.reachedAt != null &&
+    new Date(row.reachedAt).getTime() === new Date(first.reachedAt).getTime()
+  );
 }
