@@ -6,7 +6,7 @@ import { getPeriodBounds } from '../core/periods.js';
 
 export async function getRanking(groupJid, type, value = new Date()) {
   const participantsResult = await query(
-    `SELECT participant_jid AS jid, display_name AS name
+    `SELECT participant_jid AS jid, display_name AS name, phone_number AS "phoneNumber"
      FROM participants WHERE group_jid = $1
      ORDER BY display_name COLLATE "C", participant_jid`,
     [groupJid]
