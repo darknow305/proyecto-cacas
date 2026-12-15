@@ -2,6 +2,8 @@ import { config } from '../config.js';
 import { getRanking, getParticipantSummary, getGroupOverview, getParticipants, getGroupSettings, toggleGroupSetting } from '../db/queries.js';
 import { isMainAdmin } from './admin-auth.js';
 import { getPodium } from '../core/rankings.js';
+import { getMessageHistory, getDailyRecord, getLongestStreak, getGroupStatistics, getWinnerHistory } from '../db/analytics.js';
+import { buildHistoryMessages, buildWinnerHistoryMessages, chunkTextLines } from '../core/analytics-format.js';
 
 function normalizeJid(jid) {
   return jid?.replace(/:\d+@/, '@') ?? null;
@@ -78,6 +80,11 @@ const HELP = `🤖 *Comandos disponibles*
 
 *Información*
 !mis puntos — tus puntos de hoy y acumulados
+!historial — todos tus mensajes contabilizados
+!record — récord histórico de puntos en un día
+!racha — récord de días consecutivos con puntos
+!ganadores — historial de ganadores diarios, semanales, mensuales y anuales
+!estadisticas grupo — estadísticas generales del grupo
 !participantes — participantes, puntos y estado
 !estado — estado de la información registrada
 !configuracion — configuración general
@@ -174,6 +181,53 @@ export async function handleGroupCommand(socket, rawMessage) {
       response = participants.length
         ? `👥 *Participantes*\n\n${participants.map((p, i) => `${i + 1}. ${p.name} — ${p.points} puntos — ${p.is_current ? 'actual' : 'antiguo'}`).join('\n')}`
         : 'Todavía no hay participantes registrados.';
+    } else if (name === '!historial' && args.length === 0) {
+      const history = await getMessageHistory(groupJid, senderJid);
+      responseMessages = history.length
+        ? buildHistoryMessages(history)
+        : [{ text: '📜 Todavía no tenés mensajes contabilizados en el historial.' }];
+    } else if (name === '!record' && args.length === 0) {
+      const records = await getDailyRecord(groupJid);
+      if (!records.length) response = '🏅 Todavía no hay puntos registrados para establecer un récord diario.';
+      else {
+        const best = records[0].points;
+        const lines = records.map((item) =>
+          '• ' + item.name + ' — ' + item.points + ' puntos — ' + formatDate(new Date(String(item.local_date).slice(0, 10) + 'T12:00:00Z'))
+        );
+        responseMessages = chunkTextLines(lines).map((chunk, index) => ({
+          text: '🏅 *Récord histórico diario: ' + best + (best === 1 ? ' punto*' : ' puntos*') +
+            (index ? ' (continuación ' + (index + 1) + ')' : '') + '\n\n' + chunk
+        }));
+      }
+    } else if (name === '!racha' && args.length === 0) {
+      const streak = await getLongestStreak(groupJid);
+      if (!streak.days) response = '🔥 Todavía no hay rachas registradas.';
+      else {
+        const lines = streak.winners.map((winner) =>
+          '• ' + winner.name + ' — ' + winner.days + (winner.days === 1 ? ' día' : ' días') +
+          ' (' + formatDate(new Date(winner.start + 'T12:00:00Z')) + ' al ' +
+          formatDate(new Date(winner.end + 'T12:00:00Z')) + ')'
+        );
+        response = '🔥 *Récord de racha: ' + streak.days + (streak.days === 1 ? ' día*' : ' días*') +
+          '\n' + lines.join('\n');
+      }
+    } else if (name === '!ganadores' && args.length === 0) {
+      responseMessages = buildWinnerHistoryMessages(await getWinnerHistory(groupJid));
+    } else if (name === '!estadisticas' && args.length === 1 && args[0].toLowerCase() === 'grupo') {
+      const todayKey = today.toISOString().slice(0, 10);
+      const stats = await getGroupStatistics(groupJid, todayKey);
+      const activeDate = stats.mostActiveDay
+        ? formatDate(new Date(stats.mostActiveDay.day + 'T12:00:00Z')) + ' (' + stats.mostActiveDay.points + ' puntos)'
+        : 'sin actividad';
+      response = '📈 *Estadísticas del grupo*' +
+        '\nPuntos contabilizados: ' + stats.totalMessages +
+        '\nParticipantes registrados: ' + stats.registeredParticipants +
+        '\nIntegrantes actuales: ' + stats.currentParticipants +
+        '\nParticipantes con puntos: ' + stats.participantsWithPoints +
+        '\nDía más activo: ' + activeDate +
+        '\nPromedio diario desde el primer punto: ' + stats.averagePerDay +
+        '\nPrimer día de actividad: ' + (stats.firstDay ? formatDate(new Date(stats.firstDay + 'T12:00:00Z')) : 'sin actividad') +
+        '\nRécord diario: ' + stats.dailyRecord + ' puntos';
     } else if (name === '!estado' && args.length === 0) {
       const overview = await getGroupOverview(groupJid);
       response = `ℹ️ *Estado del contador*\nConexión: conectado (comando recibido)\nGrupo: ${overview.group_subject ?? groupJid}\nMensajes contabilizados: ${overview.counted_messages}\nParticipantes registrados: ${overview.registered_participants}\nÚltimo mensaje contado: ${overview.last_message_at ? new Date(overview.last_message_at).toLocaleString('es-UY', { timeZone: 'America/Montevideo' }) : 'ninguno'}`;
@@ -187,7 +241,10 @@ export async function handleGroupCommand(socket, rawMessage) {
       return false;
     }
 
-    await socket.sendMessage(groupJid, { text: response }, { quoted: rawMessage });
+    const outgoing = responseMessages ?? [{ text: response }];
+    for (let index = 0; index < outgoing.length; index += 1) {
+      await socket.sendMessage(groupJid, { text: outgoing[index].text }, index === 0 ? { quoted: rawMessage } : {});
+    }
     return true;
   } catch (error) {
     console.error('Error ejecutando comando', name, error);
