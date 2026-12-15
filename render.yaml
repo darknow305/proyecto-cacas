@@ -1,0 +1,44 @@
+# Render Blueprint: un único worker persistente + PostgreSQL.
+# La sesión de Baileys se guarda en el disco persistente del worker.
+services:
+  - type: worker
+    name: proyecto-cacas-bot
+    runtime: node
+    plan: 0.5c-512mb
+    region: virginia
+    buildCommand: npm install
+    startCommand: npm start
+    autoDeployTrigger: checksPass
+    maxShutdownDelaySeconds: 120
+    disk:
+      name: whatsapp-session
+      mountPath: /var/data/whatsapp-auth
+      sizeGB: 1
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: LOG_LEVEL
+        value: info
+      - key: TZ
+        value: America/Montevideo
+      - key: DATABASE_URL
+        fromDatabase:
+          name: proyecto-cacas-db
+          property: connectionString
+      - key: DATABASE_SSL
+        value: "false"
+      - key: WHATSAPP_AUTH_DIR
+        value: /var/data/whatsapp-auth
+      - key: WHATSAPP_GROUP_JID
+        sync: false
+      - key: WHATSAPP_ADMIN_JID
+        sync: false
+
+databases:
+  - name: proyecto-cacas-db
+    region: virginia
+    plan: 0.1c-256mb
+    postgresMajorVersion: "16"
+    databaseName: proyecto_cacas
+    user: proyecto_cacas
+    ipAllowList: []
