@@ -3,7 +3,7 @@ import { getRanking, getParticipantSummary, getGroupOverview, getParticipants, g
 import { getPodium } from '../core/rankings.js';
 
 function normalizeJid(jid) {
-  return jid?.replace(/:\\d+@/, '@') ?? null;
+  return jid?.replace(/:\d+@/, '@') ?? null;
 }
 
 function extractText(message) {
@@ -16,7 +16,7 @@ function extractText(message) {
 }
 
 function parseDateDMY(input) {
-  const match = /^(\\d{2})\\/(\\d{2})\\/(\\d{4})$/.exec(input);
+  const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(input);
   if (!match) return null;
   const [, dd, mm, yyyy] = match;
   const date = new Date(Date.UTC(Number(yyyy), Number(mm) - 1, Number(dd), 12));
@@ -25,7 +25,7 @@ function parseDateDMY(input) {
 }
 
 function parseMonthMY(input) {
-  const match = /^(\\d{2})\\/(\\d{4})$/.exec(input);
+  const match = /^(\d{2})\/(\d{4})$/.exec(input);
   if (!match) return null;
   const month = Number(match[1]);
   const year = Number(match[2]);
@@ -34,7 +34,11 @@ function parseMonthMY(input) {
 }
 
 function todayMontevideo() {
-  return new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Montevideo' }));
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Montevideo', year: 'numeric', month: '2-digit', day: '2-digit'
+  }).formatToParts(new Date());
+  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  return new Date(Date.UTC(Number(values.year), Number(values.month) - 1, Number(values.day), 12));
 }
 
 function formatDate(date) {
@@ -42,21 +46,21 @@ function formatDate(date) {
 }
 
 function formatRanking(ranking, title, limit = Infinity) {
-  if (!ranking.length) return `📊 ${title}\\nTodavía no hay participantes registrados.`;
+  if (!ranking.length) return \`📊 \${title}\nTodavía no hay participantes registrados.\`;
   const rows = ranking.slice(0, limit).map((row, index) =>
-    `${index + 1}. ${row.name} — ${row.points} ${row.points === 1 ? 'punto' : 'puntos'}`
+    \`\${index + 1}. \${row.name} — \${row.points} \${row.points === 1 ? 'punto' : 'puntos'}\`
   );
-  return `📊 *${title}*\\n\\n${rows.join('\\n')}`;
+  return \`📊 *\${title}*\n\n\${rows.join('\n')}\`;
 }
 
 function getCommand(text) {
   const trimmed = text?.trim();
   if (!trimmed?.startsWith('!')) return null;
-  const [name, ...args] = trimmed.split(/\\s+/);
+  const [name, ...args] = trimmed.split(/\s+/);
   return { name: name.toLowerCase(), args, raw: trimmed };
 }
 
-const HELP = `🤖 *Comandos disponibles*
+const HELP = \`🤖 *Comandos disponibles*
 
 *Rankings*
 !diario — ranking de hoy
@@ -74,15 +78,15 @@ const HELP = `🤖 *Comandos disponibles*
 *Información*
 !mis puntos — tus puntos de hoy y acumulados
 !participantes — participantes, puntos y estado
-!estado — conexión y actividad registrada
+!estado — estado de la información registrada
 !configuracion — configuración general
 !info — información del bot
 !reglas — reglas de conteo y rankings
 !ayuda — muestra esta ayuda
 
-Las fechas se interpretan en horario de Uruguay.`;
+Las fechas se interpretan en horario de Uruguay.\`;
 
-const RULES = `📜 *Reglas del contador*
+const RULES = \`📜 *Reglas del contador*
 
 • Cada mensaje válido que contenga 💩 suma un punto, aunque tenga varios emojis.
 • Cuentan textos, respuestas y captions de fotos o videos.
@@ -91,7 +95,7 @@ const RULES = `📜 *Reglas del contador*
 • Los puntos se registran al enviar y no se descuentan si el mensaje se elimina.
 • El ranking diario cierra a las 23:59, hora de Uruguay.
 • El semanal va de lunes a domingo; el mensual y anual siguen el calendario.
-• En empates de puntos, prevalece quien alcanzó antes su puntuación final.`;
+• En empates de puntos, prevalece quien alcanzó antes su puntuación final.\`;
 
 export async function handleGroupCommand(socket, rawMessage) {
   const groupJid = rawMessage?.key?.remoteJid;
@@ -109,15 +113,15 @@ export async function handleGroupCommand(socket, rawMessage) {
   try {
     if (name === '!ayuda') response = HELP;
     else if (name === '!reglas') response = RULES;
-    else if (name === '!diario' || name === '!global' || name === '!semanal' || name === '!mes' || name === '!año') {
-      let type = ({ '!diario': 'daily', '!global': 'global', '!semanal': 'weekly', '!mes': 'monthly', '!año': 'yearly' })[name];
+    else if (['!diario', '!global', '!semanal', '!mes', '!año'].includes(name)) {
+      const type = ({ '!diario': 'daily', '!global': 'global', '!semanal': 'weekly', '!mes': 'monthly', '!año': 'yearly' })[name];
       let date = today;
       if (args.length) {
         date = type === 'monthly' ? parseMonthMY(args[0]) : parseDateDMY(args[0]);
         if (!date || args.length !== 1) {
           response = type === 'monthly'
             ? 'Formato incorrecto. Usá !mes MM/YYYY (por ejemplo: !mes 03/2026).'
-            : `Formato incorrecto. Usá ${name} DD/MM/YYYY (por ejemplo: ${name} 14/12/2026).`;
+            : \`Formato incorrecto. Usá \${name} DD/MM/YYYY (por ejemplo: \${name} 14/12/2026).\`;
         }
       }
       if (!response) {
@@ -125,11 +129,11 @@ export async function handleGroupCommand(socket, rawMessage) {
           response = 'La fecha indicada debe ser un lunes, porque identifica el inicio de la semana.';
         } else {
           const ranking = await getRanking(groupJid, type, date);
-          const label = type === 'daily' ? `Diario — ${formatDate(date)}`
-            : type === 'global' ? `Global al ${formatDate(date)}`
-            : type === 'weekly' ? `Semanal — semana del ${formatDate(date)}`
-            : type === 'monthly' ? `Mensual — ${new Intl.DateTimeFormat('es-UY', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(date)}`
-            : `Anual — ${date.getUTCFullYear()}`;
+          const label = type === 'daily' ? \`Diario — \${formatDate(date)}\`
+            : type === 'global' ? \`Global al \${formatDate(date)}\`
+            : type === 'weekly' ? \`Semanal — semana del \${formatDate(date)}\`
+            : type === 'monthly' ? \`Mensual — \${new Intl.DateTimeFormat('es-UY', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(date)}\`
+            : \`Anual — \${date.getUTCFullYear()}\`;
           response = formatRanking(ranking, label);
         }
       }
@@ -139,29 +143,29 @@ export async function handleGroupCommand(socket, rawMessage) {
       const period = args[0]?.toLowerCase();
       const types = { diario: 'daily', semanal: 'weekly', mensual: 'monthly', anual: 'yearly', global: 'global' };
       if (!types[period] || args.length !== 1) response = 'Uso: !podio diario|semanal|mensual|anual|global';
-      else response = formatRanking(getPodium(await getRanking(groupJid, types[period], today)), `Podio ${period}`);
-    } else if (name === '!mis' && args[0]?.toLowerCase() === 'puntos') {
+      else response = formatRanking(getPodium(await getRanking(groupJid, types[period], today)), \`Podio \${period}\`);
+    } else if (name === '!mis' && args[0]?.toLowerCase() === 'puntos' && args.length === 1) {
       const summary = await getParticipantSummary(groupJid, senderJid, today);
       if (!summary.daily || !summary.global) response = 'Todavía no figurás en el registro de participantes.';
       else {
         const dailyPosition = (await getRanking(groupJid, 'daily', today)).findIndex((row) => row.jid === senderJid) + 1;
         const globalPosition = (await getRanking(groupJid, 'global', today)).findIndex((row) => row.jid === senderJid) + 1;
-        response = `📌 *Tus puntos*\\nHoy: ${summary.daily.points} (puesto ${dailyPosition})\\nHistóricos: ${summary.global.points} (puesto ${globalPosition})\\nMensajes contabilizados: ${summary.totalMessages}`;
+        response = \`📌 *Tus puntos*\nHoy: \${summary.daily.points} (puesto \${dailyPosition})\nHistóricos: \${summary.global.points} (puesto \${globalPosition})\nMensajes contabilizados: \${summary.totalMessages}\`;
       }
-    } else if (name === '!participantes') {
+    } else if (name === '!participantes' && args.length === 0) {
       const participants = await getParticipants(groupJid);
       response = participants.length
-        ? `👥 *Participantes*\\n\\n${participants.map((p, i) => `${i + 1}. ${p.name} — ${p.points} puntos — ${p.is_current ? 'actual' : 'antiguo'}`).join('\\n')}`
+        ? \`👥 *Participantes*\n\n\${participants.map((p, i) => \`\${i + 1}. \${p.name} — \${p.points} puntos — \${p.is_current ? 'actual' : 'antiguo'}\`).join('\n')}\`
         : 'Todavía no hay participantes registrados.';
-    } else if (name === '!estado') {
+    } else if (name === '!estado' && args.length === 0) {
       const overview = await getGroupOverview(groupJid);
-      response = `ℹ️ *Estado del contador*\\nConexión: solicitud recibida desde WhatsApp\\nGrupo: ${overview.group_subject ?? groupJid}\\nMensajes contabilizados: ${overview.counted_messages}\\nParticipantes registrados: ${overview.registered_participants}\\nÚltimo mensaje contado: ${overview.last_message_at ? new Date(overview.last_message_at).toLocaleString('es-UY', { timeZone: 'America/Montevideo' }) : 'ninguno'}`;
-    } else if (name === '!configuracion') {
+      response = \`ℹ️ *Estado del contador*\nConexión: conectado (comando recibido)\nGrupo: \${overview.group_subject ?? groupJid}\nMensajes contabilizados: \${overview.counted_messages}\nParticipantes registrados: \${overview.registered_participants}\nÚltimo mensaje contado: \${overview.last_message_at ? new Date(overview.last_message_at).toLocaleString('es-UY', { timeZone: 'America/Montevideo' }) : 'ninguno'}\`;
+    } else if (name === '!configuracion' && args.length === 0) {
       const [overview, settings] = await Promise.all([getGroupOverview(groupJid), getGroupSettings(groupJid)]);
-      response = `⚙️ *Configuración*\\nZona horaria: America/Montevideo\\nPublicación diaria: 23:59\\nGrupo: ${overview.group_subject ?? groupJid}\\nSilencio automático: ${settings.silenceAutomatic ? 'activado' : 'desactivado'}\\nSilencio de rankings: ${settings.silenceRankings ? 'activado' : 'desactivado'}`;
-    } else if (name === '!info') {
+      response = \`⚙️ *Configuración*\nZona horaria: America/Montevideo\nPublicación diaria: 23:59\nGrupo: \${overview.group_subject ?? groupJid}\nSilencio automático: \${settings.silenceAutomatic ? 'activado' : 'desactivado'}\nSilencio de rankings: \${settings.silenceRankings ? 'activado' : 'desactivado'}\`;
+    } else if (name === '!info' && args.length === 0) {
       const overview = await getGroupOverview(groupJid);
-      response = `🤖 *Bot contador de 💩*\\nVersión: 0.1.0 (en desarrollo)\\nGrupo: ${overview.group_subject ?? 'configurado'}\\nMensajes contabilizados: ${overview.counted_messages}\\nRankings: diario, global, semanal, mensual y anual\\nHorario: Uruguay (America/Montevideo)`;
+      response = \`🤖 *Bot contador de 💩*\nVersión: 0.1.0 (en desarrollo)\nGrupo: \${overview.group_subject ?? 'configurado'}\nMensajes contabilizados: \${overview.counted_messages}\nRankings: diario, global, semanal, mensual y anual\nHorario: Uruguay (America/Montevideo)\`;
     } else {
       return false;
     }
