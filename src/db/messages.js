@@ -13,7 +13,7 @@ export async function recordCountableMessage(message, participant) {
        ON CONFLICT (jid) DO UPDATE
        SET subject = COALESCE(EXCLUDED.subject, groups.subject),
            last_seen_at = NOW()`,
-      [message.groupJid, participant.groupName ?? null]
+      [message.groupJid, message.groupSubject ?? null]
     );
 
     await client.query(
