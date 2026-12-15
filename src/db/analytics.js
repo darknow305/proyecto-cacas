@@ -204,7 +204,7 @@ export async function getWinnerHistory(groupJid, todayKey) {
   const output = [];
   for (const [type, periods] of Object.entries(types)) {
     for (const [period, rows] of periods) {
-      const winners = winnerFor(rows);
+      const winners = winnerFor([...rows.values()]);
       if (winners.length) output.push({ type, period, points: winners[0].points, winners });
     }
   }
