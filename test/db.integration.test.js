@@ -66,7 +66,11 @@ test('integra consultas, analítica, silencios, feedback y publicaciones en Post
     assert.equal(streak.days, 3);
     assert.equal(streak.winners[0].name, 'Ana');
 
+    const openPeriods = await getWinnerHistory(groupJid, '2026-11-26');
+    assert.ok(openPeriods.every((item) => item.type === 'daily'));
     const winners = await getWinnerHistory(groupJid, '2027-01-01');
+    const dailyTie = winners.find((item) => item.type === 'daily' && item.period === '2026-11-23');
+    assert.deepEqual(new Set(dailyTie.winners.map((winner) => winner.name)), new Set(['Bob', 'Cora']));
     assert.equal(winners.find((item) => item.type === 'weekly' && item.period === '2026-11-23').winners[0].name, 'Ana');
     assert.equal(winners.find((item) => item.type === 'monthly' && item.period === '2026-11').winners[0].name, 'Ana');
     assert.equal(winners.find((item) => item.type === 'yearly' && item.period === '2026').winners[0].name, 'Ana');
