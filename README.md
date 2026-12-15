@@ -23,6 +23,7 @@ En desarrollo. La base del proyecto incluye:
 - `!reiniciar` permite al administrador solicitar un reinicio controlado, con auditoría y aviso privado al reconectar.
 - Notificaciones privadas persistentes al administrador por desconexión, reconexión y errores críticos; los avisos pendientes se entregan cuando WhatsApp vuelve a estar disponible.
 - Cálculo aislado y probado de límites de períodos calendario.
+- CI ejecuta migraciones y pruebas de integración contra PostgreSQL 16, además de las pruebas unitarias.
 - Publicador automático diario y global, semanal los domingos, mensual al cierre de mes y anual el 31 de diciembre, siempre a las 23:59 de Uruguay.
 - Publicaciones persistentes e idempotentes, con control de reintentos y progreso por mensaje para reducir duplicados tras fallos.
 - Mensajes de ranking separados, felicitaciones por tipo y mensaje especial de Año Nuevo.
