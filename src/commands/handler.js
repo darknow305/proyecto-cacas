@@ -358,7 +358,7 @@ export async function handleGroupCommand(socket, rawMessage) {
       response = `⚙️ *Configuración*\nZona horaria: America/Montevideo\nPublicación diaria: 23:59\nGrupo: ${overview.group_subject ?? groupJid}\nSilencio automático: ${settings.silenceAutomatic ? 'activado' : 'desactivado'}\nSilencio de rankings: ${settings.silenceRankings ? 'activado' : 'desactivado'}`;
     } else if (name === '!info' && args.length === 0) {
       const overview = await getGroupOverview(groupJid);
-      response = `🤖 *Bot contador de 💩*\nVersión: 0.1.0 (en desarrollo)\nGrupo: ${overview.group_subject ?? 'configurado'}\nMensajes contabilizados: ${overview.counted_messages}\nRankings: diario, global, semanal, mensual y anual\nHorario: Uruguay (America/Montevideo)`;
+      response = `🤖 *Bot contador de 💩*\nVersión: 0.1.0 (en desarrollo)\nGrupo: ${overview.group_subject ?? 'configurado'}\nInicio del conteo: ${overview.first_message_at ? formatUruguayTimestamp(overview.first_message_at) : 'sin actividad'}\nMensajes contabilizados: ${overview.counted_messages}\nFunciones: conteo, historial, récords, rachas, sugerencias y denuncias\nRankings: diario, global, semanal, mensual y anual\nHorario: Uruguay (America/Montevideo), 23:59 para publicaciones automáticas`;
     } else {
       return false;
     }
