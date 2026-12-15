@@ -55,7 +55,7 @@ export async function getDailyRecord(groupJid, beforeDay = null) {
 
 export async function getLongestStreak(groupJid) {
   const result = await query(
-    `SELECT m.participant_jid AS jid, p.display_name AS name, m.local_date AS day
+    `SELECT m.participant_jid AS jid, p.display_name AS name, m.local_date::text AS day
      FROM counted_messages m
      JOIN participants p
        ON p.group_jid = m.group_jid AND p.participant_jid = m.participant_jid
