@@ -23,10 +23,10 @@ export async function recordCountableMessage(message, participant) {
 
     await client.query(
       `INSERT INTO participants
-         (group_jid, participant_jid, phone_number, display_name, last_seen_at)
-       VALUES ($1, $2, $3, $4, NOW())
+         (group_jid, participant_jid, phone_number, display_name, last_seen_at, left_at)
+       VALUES ($1, $2, $3, $4, NOW(), CASE WHEN $5::boolean THEN NOW() ELSE NULL END)
        ON CONFLICT (group_jid, participant_jid) DO NOTHING`,
-      [message.groupJid, message.participantJid, participant.phoneNumber ?? null, participant.displayName]
+      [message.groupJid, message.participantJid, participant.phoneNumber ?? null, participant.displayName, participant.isHistorical === true]
     );
 
     const inserted = await client.query(
