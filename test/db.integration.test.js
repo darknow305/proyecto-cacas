@@ -123,6 +123,18 @@ test('integra consultas, analítica, silencios, feedback y publicaciones en Post
     await clearBotErrors(groupJid, 'admin@s.whatsapp.net');
     assert.equal((await getRecentBotErrors(groupJid)).length, 0);
 
+    const failedDelivery = await notifyAdmin({
+      user: { id: 'bot@s.whatsapp.net' },
+      sendMessage: async () => { throw new Error('WhatsApp no disponible'); }
+    }, groupJid, 'integration_failure', 'Aviso que debe reintentarse');
+    assert.equal(failedDelivery, false);
+    assert.equal((await getPendingAdminNotifications('admin@s.whatsapp.net')).some(
+      (item) => item.message === 'Aviso que debe reintentarse'
+    ), false);
+    assert.equal((await getRecentBotErrors(groupJid)).some(
+      (item) => item.operation === 'admin_notification_delivery'
+    ), true);
+
     const notificationId = await enqueueAdminNotification('admin@s.whatsapp.net', groupJid, 'test', 'Aviso de prueba');
     assert.equal((await getPendingAdminNotifications('admin@s.whatsapp.net')).some((item) => item.id === notificationId), true);
     await markAdminNotificationSent(notificationId);
