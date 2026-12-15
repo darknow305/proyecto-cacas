@@ -15,6 +15,10 @@ export const config = Object.freeze({
   authDir: process.env.WHATSAPP_AUTH_DIR ?? '.auth',
   groupJid: process.env.WHATSAPP_GROUP_JID || null,
   adminJid: process.env.WHATSAPP_ADMIN_JID || null,
+  ignoredBotJids: (process.env.WHATSAPP_IGNORED_BOT_JIDS ?? '')
+    .split(',')
+    .map((jid) => jid.trim())
+    .filter(Boolean),
   timezone: process.env.TZ ?? 'America/Montevideo'
 });
 
