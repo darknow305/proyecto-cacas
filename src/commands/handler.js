@@ -1,5 +1,6 @@
 import { config } from '../config.js';
-import { getRanking, getParticipantSummary, getGroupOverview, getParticipants, getGroupSettings } from '../db/queries.js';
+import { getRanking, getParticipantSummary, getGroupOverview, getParticipants, getGroupSettings, toggleGroupSetting } from '../db/queries.js';
+import { isMainAdmin } from './admin-auth.js';
 import { getPodium } from '../core/rankings.js';
 
 function normalizeJid(jid) {
@@ -80,6 +81,8 @@ const HELP = `🤖 *Comandos disponibles*
 !participantes — participantes, puntos y estado
 !estado — estado de la información registrada
 !configuracion — configuración general
+!silencio — activar/desactivar bienvenidas y felicitaciones (administrador)
+!silencioranking — activar/desactivar rankings automáticos (administrador)
 !info — información del bot
 !reglas — reglas de conteo y rankings
 !ayuda — muestra esta ayuda
@@ -111,7 +114,21 @@ export async function handleGroupCommand(socket, rawMessage) {
   let response;
 
   try {
-    if (name === '!ayuda') response = HELP;
+    if (name === '!silencio' || name === '!silencioranking') {
+      if (args.length !== 0) {
+        response = `Uso: ${name}`;
+      } else if (!config.adminJid) {
+        response = 'El administrador principal todavía no está configurado. Este comando permanece bloqueado por seguridad.';
+      } else if (!isMainAdmin(senderJid, config.adminJid)) {
+        response = '⛔ Este comando está reservado al administrador principal.';
+      } else {
+        const enabled = await toggleGroupSetting(groupJid, name === '!silencio' ? 'automatic' : 'rankings');
+        response = name === '!silencio'
+          ? `🔕 Silencio de mensajes automáticos ${enabled ? 'ACTIVADO' : 'DESACTIVADO'}. ${enabled ? 'Se omitirán bienvenidas, avisos de regreso y felicitaciones.' : 'Se volverán a enviar bienvenidas, avisos de regreso y felicitaciones.'} El conteo y los rankings no se modifican.`
+          : `📊 Silencio de rankings automáticos ${enabled ? 'ACTIVADO' : 'DESACTIVADO'}. ${enabled ? 'Se pausarán las publicaciones diarias, globales, semanales, mensuales y anuales.' : 'Se reanudarán las publicaciones automáticas.'} El conteo y las consultas manuales siguen funcionando.`;
+      }
+    }
+    else if (name === '!ayuda') response = HELP;
     else if (name === '!reglas') response = RULES;
     else if (['!diario', '!global', '!semanal', '!mes', '!año'].includes(name)) {
       const type = ({ '!diario': 'daily', '!global': 'global', '!semanal': 'weekly', '!mes': 'monthly', '!año': 'yearly' })[name];
