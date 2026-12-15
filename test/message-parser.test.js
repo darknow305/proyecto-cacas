@@ -25,9 +25,15 @@ test('ignora documentos, audios, reacciones y mensajes reenviados', () => {
   assert.equal(parseCountableMessage({ ...base, message: { extendedTextMessage: { text: '💩', contextInfo: { isForwarded: true } } } }), null);
 });
 
-test('ignora mensajes propios, sin emoji, bienvenida y otros bots identificados', () => {
+test('ignora mensajes propios, del bot, sin emoji y la bienvenida', () => {
   assert.equal(parseCountableMessage({ ...base, key: { ...base.key, fromMe: true }, message: { conversation: '💩' } }), null);
+  assert.equal(parseCountableMessage({ ...base, message: { conversation: '💩' } }, { botJid: base.key.participant }), null);
+  assert.equal(parseCountableMessage({ ...base, message: { conversation: '💩' } }, { ignoredBotJids: [base.key.participant] }), null);
   assert.equal(parseCountableMessage({ ...base, message: { conversation: 'hola' } }), null);
   assert.equal(parseCountableMessage({ ...base, message: { conversation: '¡Bienvenido al grupo de mierda! 💩' } }), null);
-  assert.equal(parseCountableMessage({ ...base, message: { conversation: '💩' } }, { botJid: base.key.participant }), null);
+});
+
+test('ignora mensajes sin identificador o timestamp', () => {
+  assert.equal(parseCountableMessage({ ...base, key: { ...base.key, id: null }, message: { conversation: '💩' } }), null);
+  assert.equal(parseCountableMessage({ ...base, messageTimestamp: 0, message: { conversation: '💩' } }), null);
 });
