@@ -27,7 +27,7 @@ export function chunkTextLines(lines, maxLength = 3200) {
       chunks.push(line.slice(0, maxLength));
       line = line.slice(maxLength);
     }
-    const candidate = current ? current + '\\n' + line : line;
+    const candidate = current ? current + '\n' + line : line;
     if (candidate.length > maxLength && current) {
       chunks.push(current);
       current = line;
@@ -46,7 +46,7 @@ export function buildHistoryMessages(history) {
   );
   return chunkTextLines(lines).map((chunk, index) => ({
     text: '📜 *Tu historial de mensajes contabilizados*' +
-      (index ? ' (continuación ' + (index + 1) + ')' : '') + '\\n\\n' + chunk
+      (index ? ' (continuación ' + (index + 1) + ')' : '') + '\n\n' + chunk
   }));
 }
 
@@ -60,6 +60,6 @@ export function buildWinnerHistoryMessages(history) {
   if (!lines.length) return [{ text: '🏆 Todavía no hay ganadores históricos registrados.' }];
   return chunkTextLines(lines).map((chunk, index) => ({
     text: '🏆 *Historial completo de ganadores*' +
-      (index ? ' (continuación ' + (index + 1) + ')' : '') + '\\n\\n' + chunk
+      (index ? ' (continuación ' + (index + 1) + ')' : '') + '\n\n' + chunk
   }));
 }
