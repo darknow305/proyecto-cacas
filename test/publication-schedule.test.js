@@ -16,7 +16,7 @@ test('programa diario y global todos los días a las 23:59 de Uruguay', () => {
 });
 
 test('agrega semanal el domingo, mensual el último día y anual el 31 de diciembre', () => {
-  const sunday = getDuePublications(new Date('2026-12-20T02:59:00Z'));
+  const sunday = getDuePublications(new Date('2026-12-21T02:59:00Z'));
   assert.equal(sunday.some((item) => item.type === 'weekly' && item.periodKey === '2026-12-14'), true);
 
   const monthEnd = getDuePublications(new Date('2026-04-01T02:59:00Z'));
