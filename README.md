@@ -10,6 +10,7 @@ En desarrollo. La base del proyecto incluye:
 - Parser para mensajes de texto, respuestas, captions de imágenes y captions de videos.
 - Exclusión de reacciones, documentos, audios, mensajes reenviados y bienvenida.
 - Registro idempotente por identificador de mensaje.
+- Recuperación acotada desde `messaging-history.set`: procesa únicamente mensajes del grupo configurado con timestamp desde la última conexión confirmada, conserva las reglas normales de conteo y deduplica en PostgreSQL.
 - Cliente inicial de WhatsApp mediante Baileys, QR en consola y reconexión automática.
 - Filtro para contabilizar únicamente el grupo configurado.
 - Cálculo de rankings diarios, globales, semanales, mensuales y anuales, con desempate temporal.
@@ -63,7 +64,7 @@ El QR aparecerá en la consola. Escanearlo desde WhatsApp > Dispositivos vincula
 
 ## Consideraciones de WhatsApp
 
-El proceso escucha eventos nuevos (`notify`). No procesa el lote `append` de sincronización inicial porque podría contener historial antiguo y provocar conteos retroactivos no deseados. La recuperación tras desconexiones aún no está implementada; la deduplicación de la base ya está preparada para evitar dobles registros cuando se incorporen reintentos controlados.
+El proceso escucha eventos nuevos (`notify`) y, cuando existe una conexión anterior registrada, revisa los lotes `messaging-history.set` para recuperar mensajes recientes del grupo configurado. El primer emparejamiento no importa historial anterior. Los lotes se filtran por timestamp desde la última conexión confirmada (con un margen de 60 segundos), se aplican las reglas normales del parser y se deduplican por ID en PostgreSQL. No se ejecutan comandos a partir del historial recuperado.
 
 Baileys no ofrece una forma universal y fiable de identificar automáticamente todas las cuentas que sean bots. Por eso se ignora al propio bot y se puede configurar una lista de JIDs de otros bots conocidos.
 
@@ -71,4 +72,4 @@ La sesión de WhatsApp se guarda en disco mediante el estado multiarchivo de Bai
 
 ## Limitación de recuperación
 
-La aplicación conservará el timestamp original de cada mensaje y deduplicará por identificador. Aun así, WhatsApp no garantiza que todo el historial de mensajes esté disponible para reconstruir eventos perdidos durante una desconexión.
+La aplicación conserva el timestamp original y deduplica por identificador. La recuperación depende de que WhatsApp entregue el lote de sincronización incremental: no se puede garantizar que el servidor proporcione todos los mensajes perdidos durante una desconexión. El sistema registra cuántos mensajes recibió, cuáles eran elegibles, cuántos guardó y cuántos ya existían. Si la sincronización no llega, la recuperación queda incompleta y no se inventan puntos.
