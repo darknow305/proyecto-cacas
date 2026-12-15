@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 function parseDateDMY(input) {
-  const match = /^(\\d{2})\\/(\\d{2})\\/(\\d{4})$/.exec(input);
+  const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(input);
   if (!match) return null;
   const [, dd, mm, yyyy] = match;
   const date = new Date(Date.UTC(Number(yyyy), Number(mm) - 1, Number(dd), 12));
