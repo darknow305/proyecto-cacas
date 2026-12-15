@@ -11,7 +11,7 @@
     "start": "node src/index.js",
     "migrate": "node src/db/migrate.js",
     "test": "node --test",
-    "check": "node --check src/index.js && node --check src/config.js && node --check src/core/message-parser.js && node --check src/core/rankings.js && node --check src/core/periods.js && node --check src/whatsapp/client.js && node --check src/commands/handler.js && node --check src/db/queries.js && node --check src/db/index.js && node --check src/db/participants.js && node --check src/db/messages.js && node --check src/db/migrate.js && node --check test/message-parser.test.js && node --check test/rankings.test.js && node --check test/commands.test.js && node --check test/periods.test.js"
+    "check": "node --check src/index.js && node --check src/config.js && node --check src/core/message-parser.js && node --check src/core/rankings.js && node --check src/core/periods.js && node --check src/whatsapp/client.js && node --check src/commands/handler.js && node --check src/db/queries.js && node --check src/db/index.js && node --check src/db/participants.js && node --check src/db/messages.js && node --check src/db/migrate.js && node --check test/message-parser.test.js && node --check test/rankings.test.js && node --check test/commands.test.js && node --check test/periods.test.js && node --check src/core/publication-schedule.js && node --check src/core/publication-messages.js && node --check src/db/publications.js && node --check src/whatsapp/publication-scheduler.js && node --check test/publication-schedule.test.js && node --check test/publication-messages.test.js"
   },
   "dependencies": {
     "@whiskeysockets/baileys": "^6.7.18",
