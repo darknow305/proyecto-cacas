@@ -27,7 +27,11 @@ export async function withTransaction(callback) {
     await client.query('COMMIT');
     return result;
   } catch (error) {
-    await client.query('ROLLBACK');
+    try {
+      await client.query('ROLLBACK');
+    } catch (rollbackError) {
+      console.error('También falló el rollback de PostgreSQL:', rollbackError);
+    }
     throw error;
   } finally {
     client.release();
