@@ -96,3 +96,30 @@ La sesión de WhatsApp se guarda en disco mediante el estado multiarchivo de Bai
 ## Limitación de recuperación
 
 La aplicación conserva el timestamp original y deduplica por identificador. La recuperación depende de que WhatsApp entregue el lote de sincronización incremental: no se puede garantizar que el servidor proporcione todos los mensajes perdidos durante una desconexión. El sistema registra cuántos mensajes recibió, cuáles eran elegibles, cuántos guardó y cuántos ya existían. Si la sincronización no llega, la recuperación queda incompleta y no se inventan puntos.
+
+## Instalación local y arranque automático en Windows
+
+También puedes ejecutar el bot gratuitamente en tu propia PC (sin pagar hosting):
+
+1. Instala Node.js 20 LTS o superior y PostgreSQL 16 para Windows.
+2. En pgAdmin, crea una base `proyecto_cacas` y un usuario dedicado (por ejemplo, `bot_user`) con contraseña y permisos sobre esa base.
+3. Descarga/clona este repositorio en una carpeta permanente, por ejemplo `C:\ProyectoCacas`.
+4. Abre PowerShell en esa carpeta y ejecuta:
+   ```powershell
+   Set-ExecutionPolicy -Scope Process Bypass
+   .\scripts\setup-windows.ps1
+   ```
+5. Cuando lo solicite, introduce la URL de PostgreSQL local, por ejemplo `postgresql://bot_user:TU_CLAVE@localhost:5432/proyecto_cacas`. El script instala dependencias, comprueba sintaxis y aplica migraciones.
+6. Completa las variables `WHATSAPP_GROUP_JID` y `WHATSAPP_ADMIN_JID` en el archivo local `.env` cuando tengas esos identificadores. No compartas ese archivo.
+7. Ejecuta `npm start` para probar y vincula WhatsApp escaneando el QR. La sesión se conserva en `data\whatsapp-auth`. Detén la prueba con Ctrl+C.
+8. Instala el inicio automático:
+   ```powershell
+   .\scripts\install-autostart.ps1
+   ```
+   Se crea un acceso directo en el inicio de Windows del usuario actual. Al iniciar sesión se abrirá el bot. `start-bot.cmd` reintenta el arranque si el proceso termina inesperadamente.
+9. Reinicia Windows y comprueba que la consola del bot se abra y conecte a WhatsApp.
+
+Para desactivar el inicio automático ejecuta `.scripts\uninstall-autostart.ps1`. Esto no borra datos ni la sesión.
+
+**Importante:** configura el servicio PostgreSQL para iniciar automáticamente con Windows (Servicios → PostgreSQL → Tipo de inicio: Automático). Evita que Windows suspenda la PC; debe permanecer encendida y conectada a Internet. No ejecutes dos instancias con la misma sesión. La carpeta `data` y el archivo `.env` quedan excluidos de Git para proteger sesión y credenciales.
+
