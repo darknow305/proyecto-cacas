@@ -12,9 +12,11 @@ En desarrollo. La base del proyecto incluye:
 - Registro idempotente por identificador de mensaje.
 - Cliente inicial de WhatsApp mediante Baileys, QR en consola y reconexión automática.
 - Filtro para contabilizar únicamente el grupo configurado.
-- Cálculo inicial de rankings y pruebas automatizadas.
+- Cálculo de rankings diarios, globales, semanales, mensuales y anuales, con desempate temporal.
+- Consultas de rankings y comandos iniciales: `!diario`, `!global`, `!top10`, `!semanal`, `!mes`, `!año`, `!podio`, `!mis puntos`, `!participantes`, `!estado`, `!configuracion`, `!info`, `!reglas` y `!ayuda`.
+- Cálculo aislado y probado de límites de períodos calendario.
 
-Todavía faltan los comandos, rankings programados, felicitaciones, gestión de integrantes, notificaciones al administrador, exportación Excel y despliegue. No usar en producción hasta completar esas partes y probar la sesión real.
+Todavía faltan comandos históricos y administrativos, rankings programados, felicitaciones, silencios operativos, historial, récords, rachas, sugerencias/denuncias, notificaciones al administrador, exportación Excel y despliegue. No usar en producción hasta completar esas partes y probar la sesión real.
 
 ## Requisitos
 
