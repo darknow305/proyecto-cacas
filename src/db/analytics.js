@@ -32,7 +32,7 @@ export async function getMessageHistory(groupJid, participantJid) {
   return result.rows;
 }
 
-export async function getDailyRecord(groupJid) {
+export async function getDailyRecord(groupJid, beforeDay = null) {
   const result = await query(
     `WITH daily AS (
        SELECT m.participant_jid, p.display_name AS name, m.local_date,
@@ -129,7 +129,7 @@ export async function getGroupStatistics(groupJid, todayKey) {
      GROUP BY local_date ORDER BY points DESC, local_date ASC LIMIT 1`,
     [groupJid]
   );
-  const dailyRecord = await getDailyRecord(groupJid);
+  const dailyRecord = await getDailyRecord(groupJid, todayKey);
   const stats = result.rows[0];
   const calendarDays = stats.first_day
     ? Math.max(1, Math.floor((Date.parse(todayKey + 'T00:00:00Z') - Date.parse(stats.first_day + 'T00:00:00Z')) / 86400000) + 1)
@@ -147,7 +147,7 @@ export async function getGroupStatistics(groupJid, todayKey) {
   };
 }
 
-export async function getWinnerHistory(groupJid) {
+export async function getWinnerHistory(groupJid, todayKey) {
   const result = await query(
     `SELECT m.participant_jid AS jid, p.display_name AS name,
        m.local_date::text AS day, COUNT(*)::int AS points, MAX(m.sent_at) AS "reachedAt"
