@@ -6,12 +6,19 @@ const TYPE_LABELS = {
 };
 
 export function formatUruguayTimestamp(value) {
-  return new Intl.DateTimeFormat('es-UY', {
+  const parts = new Intl.DateTimeFormat('es-UY', {
     timeZone: 'America/Montevideo',
-    dateStyle: 'short',
-    timeStyle: 'medium',
-    hour12: false
-  }).format(new Date(value));
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23'
+  }).formatToParts(new Date(value));
+  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  return values.day + '/' + values.month + '/' + values.year + ', ' +
+    values.hour + ':' + values.minute + ':' + values.second;
 }
 
 export function chunkTextLines(lines, maxLength = 3200) {
