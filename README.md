@@ -47,7 +47,7 @@ Todavía falta completar y probar el despliegue en Render y una sesión real de 
 5. Ejecutar las pruebas: `npm test`.
 6. El publicador automático se activa cuando WhatsApp conecta y `WHATSAPP_GROUP_JID` está configurado. Se debe aplicar la migración con `npm run migrate` para habilitar el estado y los reintentos de publicaciones.
 7. Revisar sintaxis: `npm run check`.
-8. Iniciar: `npm start`.
+8. Iniciar: `npm start`. El comando ejecuta primero `npm run migrate` automáticamente; la migración es idempotente y no borra datos.
 
 El QR aparecerá en la consola. Escanearlo desde WhatsApp > Dispositivos vinculados.
 
