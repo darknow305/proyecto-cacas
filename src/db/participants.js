@@ -10,9 +10,23 @@ export async function syncGroupMembers(groupJid, subject, members) {
       [groupJid, subject ?? null]
     );
 
-    for (const member of members) {
+    const normalizedMembers = members
+      .map((member) => ({ ...member, id: member.id?.replace(/:\\d+@/, '@') }))
+      .filter((member) => member.id);
+
+    if (normalizedMembers.length) {
+      const currentJids = normalizedMembers.map((member) => member.id);
+      await client.query(
+        `UPDATE participants
+         SET left_at = NOW(), last_seen_at = NOW()
+         WHERE group_jid = $1 AND left_at IS NULL
+           AND NOT (participant_jid = ANY($2::text[]))`,
+        [groupJid, currentJids]
+      );
+    }
+
+    for (const member of normalizedMembers) {
       const jid = member.id;
-      if (!jid) continue;
       const displayName = member.name || member.notify || jid;
       const phoneNumber = jid.endsWith('@s.whatsapp.net')
         ? jid.split('@')[0].split(':')[0]
